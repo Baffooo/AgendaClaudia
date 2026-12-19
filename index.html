@@ -78,7 +78,7 @@
                     <span>Connessione...</span>
                 </button>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.4.2
+                    v1.4.3
                 </button>
             </div>
 
@@ -329,7 +329,7 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
         (async function() {
-            const APP_VERSION = 'v1.4.2';
+            const APP_VERSION = 'v1.4.3';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const POLL_MS = 8000;
@@ -447,6 +447,12 @@
             let cloudConfig = null;
             let cloudState = 'init';
             let lastErrorMsg = '';
+            let lastErrorDetail = '';
+            let lastSyncAt = 0;
+            let cloudStarting = false;
+            let syncRunning = false;
+            let syncAgain = false;
+            let failCount = 0;
             let destructiveSyncConflict = false;
             let conflictToastShown = false;
             const SAFETY_BACKUP_PREFIX = 'claudia_bindi_booking_safety_backup_v1_';
@@ -455,6 +461,49 @@
             let initialRemoteLoadDone = false;
 
             const currentState = () => ({ dayStates, appointments });
+
+            function stateHasData(state) {
+                return SECTIONS.some(section => Object.keys((state && state[section]) || {}).length > 0);
+            }
+
+            function findRemoteRegressions(remoteState, referenceState) {
+                const missing = [];
+                for (const section of SECTIONS) {
+                    const remote = (remoteState && remoteState[section]) || {};
+                    const reference = (referenceState && referenceState[section]) || {};
+                    for (const key of Object.keys(reference)) {
+                        if (!(key in remote)) missing.push(`${section}.${key}`);
+                    }
+                }
+                return missing;
+            }
+
+            function preserveLocalSafetyBackup(reason) {
+                try {
+                    if (!stateHasData(currentState())) return;
+                    const key = SAFETY_BACKUP_PREFIX + Date.now();
+                    localStorage.setItem(key, JSON.stringify({
+                        reason,
+                        createdAt: new Date().toISOString(),
+                        state: { dayStates, appointments, base, updatedAt: Date.now() }
+                    }));
+                    console.warn('Backup locale di sicurezza creato:', key);
+                } catch (e) {
+                    console.error('Impossibile creare il backup locale di sicurezza:', e);
+                }
+            }
+
+            function pauseForDestructiveConflict(missingKeys) {
+                destructiveSyncConflict = true;
+                cloudState = 'error';
+                lastErrorMsg = 'Conflitto: dati cloud mancanti';
+                lastErrorDetail = `Firestore non contiene ${missingKeys.length} elementi presenti nella base locale. Tocca il badge per forzare il caricamento dei tuoi dati completi.`;
+                if (!conflictToastShown) {
+                    conflictToastShown = true;
+                    showToast('Dati cloud incompleti: sync sospeso per proteggere i dati locali.', 5000);
+                }
+                refreshSyncBadge();
+            }
 
             function diffStates(next, prev) {
                 const ops = [];
