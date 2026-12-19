@@ -78,7 +78,7 @@
                     <span>Connessione...</span>
                 </button>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.4.5
+                    v1.4.6
                 </button>
             </div>
 
@@ -329,7 +329,7 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
         (async function() {
-            const APP_VERSION = 'v1.4.5';
+            const APP_VERSION = 'v1.4.6';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const POLL_MS = 8000;
@@ -887,15 +887,24 @@
                     const app = initializeApp(config);
                     const auth = getAuth(app);
 
+                    const withTimeout = (promise, ms, label) => new Promise((resolve, reject) => {
+                        const timer = setTimeout(() => reject(new Error(`${label} scaduto (${ms / 1000}s)`)), ms);
+                        promise.then(
+                            (v) => { clearTimeout(timer); resolve(v); },
+                            (err) => { clearTimeout(timer); reject(err); }
+                        );
+                    });
+
                     if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        const cred = await withTimeout(signInWithCustomToken(auth, __initial_auth_token), 10000, 'Login token');
                         user = cred.user;
                     } else {
-                        const cred = await signInAnonymously(auth);
+                        const cred = await withTimeout(signInAnonymously(auth), 10000, 'Login anonimo');
                         user = cred.user;
                     }
 
                     cloudState = 'ready';
+                    refreshSyncBadge();
                     await syncNow();
                 } catch (e) {
                     const [msg, detail] = classifyError(e);
