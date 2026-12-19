@@ -78,7 +78,7 @@
                     <span>Connessione...</span>
                 </button>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.4.3
+                    v1.4.4
                 </button>
             </div>
 
@@ -329,7 +329,7 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
         (async function() {
-            const APP_VERSION = 'v1.4.3';
+            const APP_VERSION = 'v1.4.4';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const POLL_MS = 8000;
@@ -709,7 +709,7 @@
 
             async function syncNow({ force = false } = {}) {
                 if (cloudState === 'nokeys') { refreshSyncBadge(); return; }
-                if (destructiveSyncConflict) { refreshSyncBadge(); return; }
+                if (destructiveSyncConflict && !force) { refreshSyncBadge(); return; }
                 if (syncRunning) { syncAgain = true; return; }
                 if (!user) {
                     if (navigator.onLine && !cloudStarting) startCloud();
@@ -725,21 +725,29 @@
                     const localSnapshot = clone(currentState());
                     const remote = await readRemote();
 
-                    // Al primo avvio su un browser senza cache locale, il cloud è SEMPRE la fonte di verità.
-                    if (!initialRemoteLoadDone && !stateHasData(localSnapshot)) {
-                        if (remote.exists) {
-                            base = remote.state;
-                            dayStates = clone(remote.state.dayStates);
-                            appointments = clone(remote.state.appointments);
-                            renderCalendar();
-                            saveLocalState();
-                        }
+                    // Se l'utente tocca il badge durante un conflitto, forza il caricamento
+                    // dei dati locali completi su Firestore unendoli senza perdere nulla.
+                    if (destructiveSyncConflict && force) {
+                        preserveLocalSafetyBackup('manual_force_push_after_conflict');
+                        const mergedFull = {
+                            dayStates: { ...(remote.exists ? remote.state.dayStates : {}), ...localSnapshot.dayStates },
+                            appointments: { ...(remote.exists ? remote.state.appointments : {}), ...localSnapshot.appointments }
+                        };
+                        await writeRemote(mergedFull);
+                        destructiveSyncConflict = false;
+                        conflictToastShown = false;
                         initialRemoteLoadDone = true;
+                        base = mergedFull;
+                        dayStates = clone(mergedFull.dayStates);
+                        appointments = clone(mergedFull.appointments);
                         lastSyncAt = Date.now();
                         failCount = 0;
                         cloudState = 'ready';
                         lastErrorMsg = '';
                         lastErrorDetail = '';
+                        renderCalendar();
+                        saveLocalState();
+                        showToast('Dati completi ripristinati su Firestore!', 3000);
                         return;
                     }
 
@@ -861,6 +869,11 @@
                 syncStatusBadge.addEventListener('click', () => {
                     if (cloudState === 'nokeys') {
                         showToast('Configura i Secrets Firebase su GitHub per il cloud', 3200);
+                        return;
+                    }
+                    if (destructiveSyncConflict) {
+                        showToast('Ripristino dei dati completi su Firestore in corso...', 2000);
+                        syncNow({ force: true });
                         return;
                     }
                     if (cloudState === 'error' && lastErrorDetail) {
