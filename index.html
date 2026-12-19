@@ -78,7 +78,7 @@
                     <span>Connessione...</span>
                 </button>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.4.4
+                    v1.4.5
                 </button>
             </div>
 
@@ -329,7 +329,7 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
         (async function() {
-            const APP_VERSION = 'v1.4.4';
+            const APP_VERSION = 'v1.4.5';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const POLL_MS = 8000;
@@ -464,6 +464,10 @@
 
             function stateHasData(state) {
                 return SECTIONS.some(section => Object.keys((state && state[section]) || {}).length > 0);
+            }
+
+            function countStateItems(state) {
+                return SECTIONS.reduce((sum, section) => sum + Object.keys((state && state[section]) || {}).length, 0);
             }
 
             function findRemoteRegressions(remoteState, referenceState) {
@@ -681,53 +685,32 @@
                         const parentUrl = baseUrl.slice(0, baseUrl.lastIndexOf('/'));
                         const docId = baseUrl.slice(baseUrl.lastIndexOf('/') + 1);
                         const token = await user.getIdToken();
-                        const res = await fetch(`${parentUrl}?documentId=${encodeURIComponent(docId)}`, {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': 'Bearer ' + token,
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({ fields })
-                        });
-                        if (!res.ok) throw err;
-                        return await res.json();
-                    }
-                    throw err;
-                }
-            }
-
-            function classifyError(e) {
-                if (e && e.name === 'AbortError') return ['Timeout rete', 'Richiesta scaduta'];
-                if (!navigator.onLine) return ['Offline', 'Connessione assente'];
-                const s = e && e.status;
-                if (s === 401 || s === 403) return ['Permessi Firestore', e.detail || 'Controlla Rules e Anonymous Auth'];
-                if (s === 404) return ['Database non trovato', 'Verifica Firestore (default) e appId'];
-                if (s === 400) return ['Richiesta non valida', e.detail || 'Controlla projectId in config.js'];
-                if (s >= 500) return ['Server Firebase', e.detail || 'Errore temporaneo'];
-                return ['Errore sync', (e && (e.detail || e.message)) || String(e)];
-            }
-
-            async function syncNow({ force = false } = {}) {
-                if (cloudState === 'nokeys') { refreshSyncBadge(); return; }
-                if (destructiveSyncConflict && !force) { refreshSyncBadge(); return; }
-                if (syncRunning) { syncAgain = true; return; }
-                if (!user) {
-                    if (navigator.onLine && !cloudStarting) startCloud();
-                    return;
-                }
-                if (!navigator.onLine) { refreshSyncBadge(); return; }
-
-                syncRunning = true;
-                syncAgain = false;
-                refreshSyncBadge();
-
-                try {
-                    const localSnapshot = clone(currentState());
-                    const remote = await readRemote();
-
-                    // Se l'utente tocca il badge durante un conflitto, forza il caricamento
-                    // dei dati locali completi su Firestore unendoli senza perdere nulla.
+                    // Se l'utente tocca il badge durante un conflitto:
+                    // - se il cloud ha più elementi del locale, importa dal cloud senza sovrascrivere Firestore
+                    // - se il locale ha più elementi del cloud, carica i dati locali completi su Firestore
                     if (destructiveSyncConflict && force) {
+                        const localCount = countStateItems(localSnapshot);
+                        const remoteCount = remote.exists ? countStateItems(remote.state) : 0;
+
+                        if (remote.exists && remoteCount > localCount) {
+                            preserveLocalSafetyBackup('manual_force_pull_from_cloud');
+                            destructiveSyncConflict = false;
+                            conflictToastShown = false;
+                            initialRemoteLoadDone = true;
+                            base = clone(remote.state);
+                            dayStates = clone(remote.state.dayStates);
+                            appointments = clone(remote.state.appointments);
+                            lastSyncAt = Date.now();
+                            failCount = 0;
+                            cloudState = 'ready';
+                            lastErrorMsg = '';
+                            lastErrorDetail = '';
+                            renderCalendar();
+                            saveLocalState();
+                            showToast('Dati aggiornati importati da Firestore!', 3000);
+                            return;
+                        }
+
                         preserveLocalSafetyBackup('manual_force_push_after_conflict');
                         const mergedFull = {
                             dayStates: { ...(remote.exists ? remote.state.dayStates : {}), ...localSnapshot.dayStates },
@@ -749,6 +732,27 @@
                         saveLocalState();
                         showToast('Dati completi ripristinati su Firestore!', 3000);
                         return;
+                    }
+
+                    // Se il dispositivo locale è vuoto o ha meno dati rispetto al cloud
+                    // ed è in fase di primo caricamento, importa sempre direttamente dal cloud.
+                    if (remote.exists && !initialRemoteLoadDone) {
+                        const localCount = countStateItems(localSnapshot);
+                        const remoteCount = countStateItems(remote.state);
+                        if (remoteCount > localCount) {
+                            initialRemoteLoadDone = true;
+                            base = clone(remote.state);
+                            dayStates = clone(remote.state.dayStates);
+                            appointments = clone(remote.state.appointments);
+                            lastSyncAt = Date.now();
+                            failCount = 0;
+                            cloudState = 'ready';
+                            lastErrorMsg = '';
+                            lastErrorDetail = '';
+                            renderCalendar();
+                            saveLocalState();
+                            return;
+                        }
                     }
 
                     // Se il cloud esiste e ha perso chiavi presenti nell'ultima base locale sincronizzata,
@@ -872,7 +876,7 @@
                         return;
                     }
                     if (destructiveSyncConflict) {
-                        showToast('Ripristino dei dati completi su Firestore in corso...', 2000);
+                        showToast('Riallineamento con Firestore in corso...', 2000);
                         syncNow({ force: true });
                         return;
                     }
