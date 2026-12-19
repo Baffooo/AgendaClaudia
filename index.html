@@ -74,7 +74,7 @@
                     <span>Connessione...</span>
                 </button>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.2.0
+                    v1.2.1
                 </button>
             </div>
 
@@ -316,7 +316,7 @@
 
         (async function() {
             // --- VERSIONE APP ---
-            const APP_VERSION = 'v1.2.0';
+            const APP_VERSION = 'v1.2.1';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const POLL_MS = 8000;
@@ -442,6 +442,7 @@
             let cloudStarting = false;
             let syncRunning = false;
             let syncAgain = false;
+            let failCount = 0;
 
             const currentState = () => ({ dayStates, appointments });
 
@@ -563,21 +564,27 @@
             }
 
             async function fsFetch(url, opts) {
-                const ctl = new AbortController();
-                const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
-                try {
-                    const token = await user.getIdToken();
-                    return await fetch(url, {
-                        ...opts,
-                        signal: ctl.signal,
-                        headers: {
-                            'Authorization': 'Bearer ' + token,
-                            'Content-Type': 'application/json'
-                        }
-                    });
-                } finally {
-                    clearTimeout(timer);
-                }
+                const run = async (forceRefresh) => {
+                    const ctl = new AbortController();
+                    const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
+                    try {
+                        const token = await user.getIdToken(forceRefresh);
+                        return await fetch(url, {
+                            ...opts,
+                            signal: ctl.signal,
+                            headers: {
+                                'Authorization': 'Bearer ' + token,
+                                'Content-Type': 'application/json'
+                            }
+                        });
+                    } finally {
+                        clearTimeout(timer);
+                    }
+                };
+                let res = await run(false);
+                // Token non ancora valido o scaduto: lo rinnova e riprova una volta, in silenzio
+                if (res.status === 401 || res.status === 403) res = await run(true);
+                return res;
             }
 
             async function httpError(res) {
@@ -679,13 +686,21 @@
                     } while (syncAgain);
 
                     cloudState = 'ready';
+                    failCount = 0;
                     lastErrorMsg = '';
                     lastErrorDetail = '';
                     lastSyncAt = Date.now();
                 } catch (e) {
                     console.error('Errore di sincronizzazione:', e);
-                    cloudState = 'error';
+                    failCount++;
                     lastErrorMsg = describeError(e);
+                    // Il primo errore è spesso passeggero (accesso o regole appena aggiornate):
+                    // lo mostriamo solo se si ripete, e intanto riproviamo dopo pochi secondi.
+                    if (failCount >= 2) {
+                        cloudState = 'error';
+                    } else {
+                        setTimeout(syncNow, 2500);
+                    }
                 } finally {
                     syncRunning = false;
                     refreshSyncBadge();
