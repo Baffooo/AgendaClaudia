@@ -78,7 +78,7 @@
                     <span>Connessione...</span>
                 </button>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.3.0
+                    v1.3.1
                 </button>
             </div>
 
@@ -309,7 +309,7 @@
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 
         (async function() {
-            const APP_VERSION = 'v1.3.0';
+            const APP_VERSION = 'v1.3.1';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const POLL_MS = 8000;
@@ -349,6 +349,7 @@
             const toastEl = document.getElementById('toast');
             let toastTimeout = null;
 
+            // --- UTILITY ---
             function escapeHtml(s) {
                 return String(s ?? '').replace(/[&<>"']/g, c => ({
                     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -562,46 +563,73 @@
                     if (!res.ok) {
                         const err = new Error(`HTTP ${res.status}`);
                         err.status = res.status;
-                        err.detail = text.slice(0, 300);
+                        err.detail = text;
                         throw err;
                     }
-                    return text ? JSON.parse(text) : {};
+                    return text ? JSON.parse(text) : null;
                 } finally {
                     clearTimeout(timer);
                 }
             }
 
             async function readRemote() {
-                const docJson = await fsRequest('GET');
-                if (!docJson || !docJson.fields) return { exists: false, state: emptyState() };
-                const f = docJson.fields;
+                const doc = await fsRequest('GET', null);
+                if (!doc || !doc.fields) return { exists: false, state: emptyState() };
+                const fields = doc.fields;
                 return {
                     exists: true,
                     state: normalizeState({
-                        dayStates: f.dayStates ? fromFsValue(f.dayStates) : {},
-                        appointments: f.appointments ? fromFsValue(f.appointments) : {}
+                        dayStates: fields.dayStates ? fromFsValue(fields.dayStates) : {},
+                        appointments: fields.appointments ? fromFsValue(fields.appointments) : {}
                     })
                 };
             }
 
-            function writeRemote(state, maskPaths = null) {
+            async function writeRemote(state, maskPaths = null) {
                 const fields = {
                     dayStates: toFsValue(state.dayStates || {}),
                     appointments: toFsValue(state.appointments || {}),
                     updatedAt: { integerValue: String(Date.now()) }
                 };
+                // Firestore REST richiede backtick sui segmenti non alfanumerici (es. date con trattini)
+                const encodeFieldPath = (path) => path
+                    .split('.')
+                    .map((seg) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(seg) ? seg : '`' + seg.replace(/`/g, '\\`') + '`')
+                    .join('.');
                 const query = maskPaths && maskPaths.length
-                    ? '?' + maskPaths.map(p => 'updateMask.fieldPaths=' + encodeURIComponent(p)).join('&')
+                    ? '?' + maskPaths.map(p => 'updateMask.fieldPaths=' + encodeURIComponent(encodeFieldPath(p))).join('&')
                     : '';
-                return fsRequest('PATCH', { fields }, query);
+                try {
+                    return await fsRequest('PATCH', { fields }, query);
+                } catch (err) {
+                    // Fallback per ambienti dove PATCH su documento non ancora inizializzato restituisce 404
+                    if (err && err.status === 404) {
+                        const baseUrl = docUrl();
+                        const parentUrl = baseUrl.slice(0, baseUrl.lastIndexOf('/'));
+                        const docId = baseUrl.slice(baseUrl.lastIndexOf('/') + 1);
+                        const token = await user.getIdToken();
+                        const res = await fetch(`${parentUrl}?documentId=${encodeURIComponent(docId)}`, {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': 'Bearer ' + token,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ fields })
+                        });
+                        if (!res.ok) throw err;
+                        return await res.json();
+                    }
+                    throw err;
+                }
             }
 
             function classifyError(e) {
                 if (e && e.name === 'AbortError') return ['Timeout rete', 'Richiesta scaduta'];
                 if (!navigator.onLine) return ['Offline', 'Connessione assente'];
                 const s = e && e.status;
-                if (s === 401 || s === 403) return ['Permessi Firestore', e.detail || 'Accesso negato'];
-                if (s === 404) return ['Database non trovato', 'Crea Firestore in modalità Native'];
+                if (s === 401 || s === 403) return ['Permessi Firestore', e.detail || 'Controlla Rules e Anonymous Auth'];
+                if (s === 404) return ['Database non trovato', 'Verifica Firestore (default) e appId'];
+                if (s === 400) return ['Richiesta non valida', e.detail || 'Controlla projectId in config.js'];
                 if (s >= 500) return ['Server Firebase', e.detail || 'Errore temporaneo'];
                 return ['Errore sync', (e && (e.detail || e.message)) || String(e)];
             }
@@ -963,11 +991,11 @@
                 for (let w = 0; w < slots.length; w += 7) {
                     const weekDays = slots.slice(w, w + 7);
                     const weekRow = document.createElement('div');
-                    weekRow.className = 'relative min-h-[96px] sm:min-h-[124px] flex flex-col';
+                    weekRow.className = 'relative min-h-[124px] sm:min-h-[146px] flex flex-col';
 
                     // Sfondo 7 colonne cliccabili
                     const bgGrid = document.createElement('div');
-                    bgGrid.className = 'grid grid-cols-7 divide-x divide-gray-100 flex-1 min-h-[96px] sm:min-h-[124px]';
+                    bgGrid.className = 'grid grid-cols-7 divide-x divide-gray-100 flex-1 min-h-[124px] sm:min-h-[146px]';
 
                     weekDays.forEach((day) => {
                         const cell = document.createElement('button');
@@ -1006,7 +1034,7 @@
 
                     // Overlay pillole unite per giorni consecutivi con contenuto comune nella settimana
                     const overlay = document.createElement('div');
-                    overlay.className = 'px-0.5 sm:px-1 pb-1.5 space-y-1 -mt-[62px] sm:-mt-[82px] relative z-10 pointer-events-none';
+                    overlay.className = 'px-0.5 sm:px-1 pb-2 space-y-1 -mt-[84px] sm:-mt-[100px] relative z-10 pointer-events-none';
 
                     // Raggruppa span consecutivi per:
                     // 1) stesso appuntamento (id)
@@ -1054,26 +1082,26 @@
                         const pill = document.createElement('button');
                         pill.type = 'button';
                         pill.style.gridColumn = `${seg.start + 1} / span ${seg.span}`;
-                        pill.className = 'event-pill pointer-events-auto w-full text-left px-1.5 sm:px-2.5 py-1 sm:py-1.5 rounded-lg text-[11px] sm:text-xs font-medium truncate shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-pink-300';
+                        pill.className = 'event-pill pointer-events-auto w-full text-left px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs font-medium leading-tight break-words whitespace-normal shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-pink-300';
 
                         if (seg.type === 'appt') {
                             const quoteTxt = seg.appt.quoteStr ? ` · ${seg.appt.quoteStr}€` : '';
-                            pill.className += ' bg-pink-500 hover:bg-pink-600 text-white';
+                            pill.className += ' bg-pink-500 hover:bg-pink-600 text-white min-h-[44px] sm:min-h-[52px] flex flex-col justify-center';
                             pill.title = `${seg.appt.clientName}${quoteTxt}`;
-                            pill.innerHTML = `<span class="font-semibold truncate">${escapeHtml(seg.appt.clientName)}</span>${seg.appt.quoteStr ? `<span class="opacity-90 ml-1">${escapeHtml(seg.appt.quoteStr)}€</span>` : ''}`;
+                            pill.innerHTML = `<span class="font-semibold leading-snug">${escapeHtml(seg.appt.clientName)}</span>${seg.appt.quoteStr ? `<span class="opacity-95 text-[10px] sm:text-[11px] leading-tight mt-0.5">${escapeHtml(seg.appt.quoteStr)}€</span>` : ''}`;
                             pill.addEventListener('click', (e) => {
                                 e.stopPropagation();
                                 openAppointmentModal(seg.dateKey);
                             });
                         } else if (seg.type === 'available') {
-                            pill.className += ' bg-emerald-100 hover:bg-emerald-200/80 text-emerald-900 border border-emerald-300/80';
+                            pill.className += ' bg-emerald-100 hover:bg-emerald-200/80 text-emerald-900 border border-emerald-300/80 truncate';
                             pill.textContent = 'Disponibile';
                             pill.addEventListener('click', (e) => {
                                 e.stopPropagation();
                                 handleDayClick(seg.dateKey);
                             });
                         } else if (seg.type === 'off') {
-                            pill.className += ' bg-gray-300/90 hover:bg-gray-400/70 text-gray-800 border border-gray-400/50';
+                            pill.className += ' bg-gray-300/90 hover:bg-gray-400/70 text-gray-800 border border-gray-400/50 truncate';
                             pill.textContent = 'Libero';
                             pill.addEventListener('click', (e) => {
                                 e.stopPropagation();
