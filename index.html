@@ -74,7 +74,7 @@
                     <span>Connessione...</span>
                 </span>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.0.0
+                    v1.0.1
                 </button>
             </div>
 
@@ -310,10 +310,41 @@
 
         (async function() {
             // --- VERSIONE APP ---
-            const APP_VERSION = 'v1.0.0';
+            const APP_VERSION = 'v1.0.1';
             const versionBtn = document.getElementById('versionBtn');
             const syncStatusBadge = document.getElementById('syncStatusBadge');
             if (versionBtn) versionBtn.textContent = APP_VERSION;
+
+            // --- RIFERIMENTI DOM ---
+            const calendarGrid = document.getElementById('calendarGrid');
+            const currentMonthLabel = document.getElementById('currentMonthLabel');
+            const prevMonthBtn = document.getElementById('prevMonthBtn');
+            const nextMonthBtn = document.getElementById('nextMonthBtn');
+            const todayBtn = document.getElementById('todayBtn');
+            const presetStandardBtn = document.getElementById('presetStandardBtn');
+            const resetMonthBtn = document.getElementById('resetMonthBtn');
+            const modeButtons = document.querySelectorAll('.mode-btn');
+
+            const statAvailable = document.getElementById('statAvailable');
+            const statOff = document.getElementById('statOff');
+            const statUnset = document.getElementById('statUnset');
+            const statNetIncome = document.getElementById('statNetIncome');
+            const statFedeDeposit = document.getElementById('statFedeDeposit');
+            const statAppointmentsCount = document.getElementById('statAppointmentsCount');
+
+            const appointmentModal = document.getElementById('appointmentModal');
+            const modalDateLabel = document.getElementById('modalDateLabel');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+            const cancelModalBtn = document.getElementById('cancelModalBtn');
+            const appointmentForm = document.getElementById('appointmentForm');
+            const clientNameInput = document.getElementById('clientNameInput');
+            const quoteInput = document.getElementById('quoteInput');
+            const fedeDepositInput = document.getElementById('fedeDepositInput');
+            const pairNextDayInput = document.getElementById('pairNextDayInput');
+            const deleteApptBtn = document.getElementById('deleteApptBtn');
+
+            const toastEl = document.getElementById('toast');
+            let toastTimeout = null;
 
             function setSyncStatus(status, label) {
                 if (!syncStatusBadge) return;
@@ -356,6 +387,14 @@
             let db = null;
             let user = null;
             let calendarDocRef = null;
+
+            function parseQuoteRange(quoteStr) {
+                if (!quoteStr) return { min: 0, max: 0 };
+                const cleaned = String(quoteStr).replace(/€/g, '').replace(/\./g, '').replace(/,/g, '.').trim();
+                const parts = cleaned.split(/[\/\-–]/).map(p => parseFloat(p.trim())).filter(n => !isNaN(n));
+                if (parts.length === 0) return { min: 0, max: 0 };
+                if (parts.length === 1) return { min: parts[0], max: parts[0] };
+                return { min: Math.min(parts[0], parts[1]), max: Math.max(parts[0], parts[1]) };
             }
 
             function formatEuro(val) {
@@ -436,14 +475,6 @@
                 } catch (e) {
                     console.error('Errore nel salvataggio cloud:', e);
                     showToast('Errore di salvataggio');
-                }
-            }
-
-            function saveData() {
-                try {
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify({ dayStates, appointments }));
-                } catch (e) {
-                    console.error('Errore nel salvataggio in localStorage:', e);
                 }
             }
 
