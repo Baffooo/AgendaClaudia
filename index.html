@@ -74,7 +74,7 @@
                     <span>Connessione...</span>
                 </span>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.1.0
+                    v1.1.1
                 </button>
             </div>
 
@@ -313,8 +313,7 @@
         import {
             getFirestore,
             initializeFirestore,
-            persistentLocalCache,
-            persistentMultipleTabManager,
+            memoryLocalCache,
             doc,
             setDoc,
             updateDoc,
@@ -327,7 +326,7 @@
 
         (async function() {
             // --- VERSIONE APP ---
-            const APP_VERSION = 'v1.1.0';
+            const APP_VERSION = 'v1.1.1';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const versionBtn = document.getElementById('versionBtn');
@@ -446,6 +445,12 @@
             let remoteExists = null;
             let firstSnapshotHandled = false;
             let cloudStarting = false;
+            let pendingSince = 0;     // da quando ci sono modifiche non ancora confermate dal server
+            let lastErrorCode = '';
+
+            function markProgress() {
+                pendingSince = hasUnsyncedChanges() ? Date.now() : 0;
+            }
 
             const currentState = () => ({ dayStates, appointments });
 
@@ -521,9 +526,11 @@
                 } else if (cloudState === 'init') {
                     setSyncStatus('saving', 'Connessione...');
                 } else if (cloudState === 'error') {
-                    setSyncStatus('offline', pending ? 'Errore · modifiche in coda' : 'Errore sincronizzazione');
+                    const code = lastErrorCode ? ` (${lastErrorCode})` : '';
+                    setSyncStatus('offline', (pending ? 'Errore · modifiche in coda' : 'Errore sincronizzazione') + code);
                 } else if (pending) {
-                    setSyncStatus('saving', 'Sincronizzo...');
+                    const slow = pendingSince && (Date.now() - pendingSince > 10000);
+                    setSyncStatus('saving', slow ? 'Rete lenta · riprovo...' : 'Sincronizzo...');
                 } else {
                     setSyncStatus('online', 'Sincronizzato');
                 }
@@ -537,13 +544,27 @@
 
                 const fullDoc = () => ({ ...clone(currentState()), updatedAt: Date.now() });
 
+                // Conferma del server: queste modifiche ora fanno parte dello stato condiviso.
+                // Non dipendiamo più dall'evento di snapshot per far sparire "Sincronizzo...".
+                const confirm = () => {
+                    base = applyOps(base, ops);
+                    remoteExists = true;
+                    cloudState = 'ready';
+                    lastErrorCode = '';
+                    saveLocalState();
+                    markProgress();
+                    refreshSyncBadge();
+                };
+                const fail = (e) => {
+                    console.error('Errore salvataggio cloud:', e);
+                    lastErrorCode = (e && e.code) ? String(e.code).replace('permission-denied', 'permessi') : 'errore';
+                    cloudState = 'error';
+                    refreshSyncBadge();
+                };
+
                 // Il documento non esiste ancora: lo creiamo con lo stato completo
                 if (remoteExists === false) {
-                    setDoc(calendarDocRef, fullDoc()).catch(e => {
-                        console.error('Errore creazione documento:', e);
-                        cloudState = 'error';
-                        refreshSyncBadge();
-                    });
+                    setDoc(calendarDocRef, fullDoc()).then(confirm).catch(fail);
                     return;
                 }
 
@@ -556,25 +577,24 @@
                 }
                 args.push('updatedAt', Date.now());
 
-                updateDoc(calendarDocRef, ...args).catch(async (e) => {
+                updateDoc(calendarDocRef, ...args).then(confirm).catch(async (e) => {
                     if (e && e.code === 'not-found') {
                         try {
                             await setDoc(calendarDocRef, fullDoc());
+                            confirm();
                         } catch (e2) {
-                            console.error('Errore creazione documento:', e2);
-                            cloudState = 'error';
+                            fail(e2);
                         }
                     } else {
-                        console.error('Errore nel salvataggio cloud:', e);
-                        cloudState = 'error';
+                        fail(e);
                     }
-                    refreshSyncBadge();
                 });
             }
 
             // Unico punto di salvataggio: locale immediato + invio al cloud
             function saveData() {
                 saveLocalState();
+                if (!pendingSince && hasUnsyncedChanges()) pendingSince = Date.now();
                 refreshSyncBadge();
                 pushPending();
             }
@@ -596,20 +616,18 @@
 
                     const app = initializeApp(config);
 
-                    // Cache persistente (IndexedDB): le scritture offline restano in coda anche
-                    // dopo un ricaricamento; long polling automatico per reti mobili problematiche.
+                    // Long polling forzato (molto più affidabile di WebChannel su reti mobili, proxy e
+                    // Safari) e cache in memoria: le modifiche offline sono già protette dal nostro
+                    // salvataggio locale + merge, quindi evitiamo la cache IndexedDB multi-tab di
+                    // Firestore che su mobile può lasciare le scritture bloccate "in attesa".
                     try {
                         db = initializeFirestore(app, {
-                            localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-                            experimentalAutoDetectLongPolling: true
+                            localCache: memoryLocalCache(),
+                            experimentalForceLongPolling: true
                         });
                     } catch (e) {
-                        console.warn('Cache persistente non disponibile, uso fallback:', e);
-                        try {
-                            db = getFirestore(app);
-                        } catch (e2) {
-                            db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-                        }
+                        console.warn('initializeFirestore fallito, uso fallback:', e);
+                        db = getFirestore(app);
                     }
 
                     const auth = getAuth(app);
@@ -664,6 +682,7 @@
                             firstSnapshotHandled = true;
                             pushPending(); // invia ciò che è stato modificato prima che il cloud fosse pronto
                         }
+                        markProgress();
                         refreshSyncBadge();
                     }, (error) => {
                         console.error('Errore sincronizzazione:', error);
@@ -709,6 +728,29 @@
                 hiddenAt = 0;
                 refreshSyncBadge();
             });
+
+            // Watchdog: se le modifiche restano in attesa oltre 10 secondi, riavvia la connessione
+            // e, se l'ultimo invio era fallito, lo ritenta.
+            setInterval(async () => {
+                if (!db) return;
+                if (!hasUnsyncedChanges()) {
+                    if (pendingSince) { pendingSince = 0; refreshSyncBadge(); }
+                    return;
+                }
+                if (!navigator.onLine) return;
+                if (!pendingSince) pendingSince = Date.now();
+                if (Date.now() - pendingSince > 10000) {
+                    pendingSince = Date.now();
+                    try {
+                        await disableNetwork(db);
+                        await enableNetwork(db);
+                    } catch (e) {
+                        console.warn('Riavvio connessione fallito:', e);
+                    }
+                    if (cloudState === 'error') pushPending();
+                }
+                refreshSyncBadge();
+            }, 4000);
 
             // --- PARSING / FORMATTAZIONE PREVENTIVI ---
             function parseQuoteRange(quoteStr) {
