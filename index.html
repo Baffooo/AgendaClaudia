@@ -327,9 +327,10 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         (async function() {
-            const APP_VERSION = 'v1.3.2';
+            const APP_VERSION = 'v1.4.0';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const POLL_MS = 8000;
@@ -494,7 +495,7 @@
                     const parsed = JSON.parse(raw);
                     dayStates = parsed.dayStates || {};
                     appointments = parsed.appointments || {};
-                    base = parsed.base ? normalizeState(parsed.base) : clone(currentState());
+                    base = parsed.base ? normalizeState(parsed.base) : emptyState(); // migrazione cache v1.3: i dati locali vanno sincronizzati
                 } catch (e) {
                     console.warn('Impossibile leggere la cache locale:', e);
                 }
@@ -534,201 +535,120 @@
                 }
             }
 
-            // --- FIRESTORE REST ---
-            function docUrl() {
-                const pid = encodeURIComponent(cloudConfig.projectId);
-                return `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents/artifacts/${encodeURIComponent(appId)}/public/data/agenda/shared_state`;
-            }
-
-            function toFsValue(v) {
-                if (v === null || v === undefined) return { nullValue: null };
-                if (typeof v === 'string') return { stringValue: v };
-                if (typeof v === 'boolean') return { booleanValue: v };
-                if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
-                if (Array.isArray(v)) return { arrayValue: { values: v.map(toFsValue) } };
-                const fields = {};
-                for (const k of Object.keys(v)) fields[k] = toFsValue(v[k]);
-                return { mapValue: { fields } };
-            }
-
-            function fromFsValue(v) {
-                if (!v || typeof v !== 'object') return null;
-                if ('stringValue' in v) return v.stringValue;
-                if ('integerValue' in v) return Number(v.integerValue);
-                if ('doubleValue' in v) return v.doubleValue;
-                if ('booleanValue' in v) return v.booleanValue;
-                if ('nullValue' in v) return null;
-                if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFsValue);
-                if ('mapValue' in v) {
-                    const out = {};
-                    const fields = v.mapValue.fields || {};
-                    for (const k of Object.keys(fields)) out[k] = fromFsValue(fields[k]);
-                    return out;
-                }
-                return null;
-            }
-
-            async function fsRequest(method, body, extraQuery = '') {
-                const token = await user.getIdToken();
-                const ctrl = new AbortController();
-                const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT_MS);
-                try {
-                    const res = await fetch(docUrl() + extraQuery, {
-                        method,
-                        signal: ctrl.signal,
-                        headers: {
-                            'Authorization': 'Bearer ' + token,
-                            'Content-Type': 'application/json'
-                        },
-                        body: body ? JSON.stringify(body) : undefined
-                    });
-                    if (res.status === 404) return null;
-                    const text = await res.text();
-                    if (!res.ok) {
-                        const err = new Error(`HTTP ${res.status}`);
-                        err.status = res.status;
-                        err.detail = text;
-                        throw err;
-                    }
-                    return text ? JSON.parse(text) : null;
-                } finally {
-                    clearTimeout(timer);
-                }
-            }
-
-            async function readRemote() {
-                const doc = await fsRequest('GET', null);
-                if (!doc || !doc.fields) return { exists: false, state: emptyState() };
-                const fields = doc.fields;
-                return {
-                    exists: true,
-                    state: normalizeState({
-                        dayStates: fields.dayStates ? fromFsValue(fields.dayStates) : {},
-                        appointments: fields.appointments ? fromFsValue(fields.appointments) : {}
-                    })
-                };
-            }
-
-            async function writeRemote(state, maskPaths = null) {
-                const fields = {
-                    dayStates: toFsValue(state.dayStates || {}),
-                    appointments: toFsValue(state.appointments || {}),
-                    updatedAt: { integerValue: String(Date.now()) }
-                };
-                // Firestore REST richiede backtick sui segmenti non alfanumerici (es. date con trattini)
-                const encodeFieldPath = (path) => path
-                    .split('.')
-                    .map((seg) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(seg) ? seg : '`' + seg.replace(/`/g, '\\`') + '`')
-                    .join('.');
-                const query = maskPaths && maskPaths.length
-                    ? '?' + maskPaths.map(p => 'updateMask.fieldPaths=' + encodeURIComponent(encodeFieldPath(p))).join('&')
-                    : '';
-                try {
-                    return await fsRequest('PATCH', { fields }, query);
-                } catch (err) {
-                    // Fallback per ambienti dove PATCH su documento non ancora inizializzato restituisce 404
-                    if (err && err.status === 404) {
-                        const baseUrl = docUrl();
-                        const parentUrl = baseUrl.slice(0, baseUrl.lastIndexOf('/'));
-                        const docId = baseUrl.slice(baseUrl.lastIndexOf('/') + 1);
-                        const token = await user.getIdToken();
-                        const res = await fetch(`${parentUrl}?documentId=${encodeURIComponent(docId)}`, {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': 'Bearer ' + token,
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({ fields })
-                        });
-                        if (!res.ok) throw err;
-                        return await res.json();
-                    }
-                    throw err;
-                }
-            }
+            // --- FIRESTORE REAL-TIME + TRANSAZIONI ---
+            // Un listener aggiorna subito tutti i dispositivi; le transazioni evitano
+            // che due dispositivi sovrascrivano modifiche salvate quasi simultaneamente.
+            let db = null;
+            let sharedDocRef = null;
+            let unsubscribeRemote = null;
+            let syncQueue = Promise.resolve();
 
             function classifyError(e) {
                 if (e && e.name === 'AbortError') return ['Timeout rete', 'Richiesta scaduta'];
                 if (!navigator.onLine) return ['Offline', 'Connessione assente'];
-                const s = e && e.status;
-                if (s === 401 || s === 403) return ['Permessi Firestore', e.detail || 'Controlla Rules e Anonymous Auth'];
-                if (s === 404) return ['Database non trovato', 'Verifica Firestore (default) e appId'];
-                if (s === 400) return ['Richiesta non valida', e.detail || 'Controlla projectId in config.js'];
-                if (s >= 500) return ['Server Firebase', e.detail || 'Errore temporaneo'];
-                return ['Errore sync', (e && (e.detail || e.message)) || String(e)];
+                const code = String((e && e.code) || '');
+                if (code.includes('permission-denied')) return ['Permessi Firestore', e.message || 'Controlla le Firestore Rules e Anonymous Auth'];
+                if (code.includes('unauthenticated')) return ['Autenticazione', e.message || 'Sessione Firebase non valida'];
+                if (code.includes('unavailable')) return ['Firebase non raggiungibile', e.message || 'Errore temporaneo di rete'];
+                if (code.includes('not-found')) return ['Database non trovato', e.message || 'Verifica il database Firestore'];
+                return ['Errore sync', (e && e.message) || String(e)];
+            }
+
+            function readSnapshotState(snapshot) {
+                if (!snapshot.exists()) return emptyState();
+                const data = snapshot.data() || {};
+                return normalizeState({
+                    dayStates: data.dayStates || {},
+                    appointments: data.appointments || {}
+                });
+            }
+
+            function applyRemoteState(remoteState) {
+                // Conserva le modifiche locali non ancora confermate e incorpora
+                // tutte le modifiche arrivate dagli altri dispositivi.
+                const pending = diffStates(currentState(), base);
+                base = normalizeState(remoteState);
+                const merged = applyOps(base, pending);
+                dayStates = merged.dayStates;
+                appointments = merged.appointments;
+                saveLocalState();
+                renderCalendar();
+                refreshSyncBadge();
+                if (pending.length) syncNow();
+                else {
+                    lastSyncAt = Date.now();
+                    cloudState = 'ready';
+                }
             }
 
             async function syncNow({ force = false } = {}) {
                 if (cloudState === 'nokeys') { refreshSyncBadge(); return; }
-                if (syncRunning) { syncAgain = true; return; }
-                if (!user) {
+                if (!user || !sharedDocRef) {
                     if (navigator.onLine && !cloudStarting) startCloud();
                     return;
                 }
                 if (!navigator.onLine) { refreshSyncBadge(); return; }
 
-                syncRunning = true;
-                syncAgain = false;
-                refreshSyncBadge();
-
-                try {
+                // Serializza le richieste locali; Firestore gestisce inoltre i conflitti
+                // tra dispositivi tramite retry automatico della transazione.
+                syncQueue = syncQueue.then(async () => {
                     const localSnapshot = clone(currentState());
-                    const ops = diffStates(localSnapshot, base);
-                    const remote = await readRemote();
-
-                    let nextBase;
-                    let mask = null;
-
-                    if (!remote.exists) {
-                        nextBase = clone(localSnapshot);
-                        await writeRemote(nextBase);
-                    } else if (ops.length === 0) {
-                        nextBase = remote.state;
-                    } else {
-                        nextBase = applyOps(remote.state, ops);
-                        mask = [...new Set(ops.map(o => `${o.section}.${o.key}`))];
-                        await writeRemote(nextBase, mask);
+                    const localOps = diffStates(localSnapshot, base);
+                    if (!localOps.length && !force) {
+                        refreshSyncBadge();
+                        return;
                     }
-
-                    base = nextBase;
-                    lastSyncAt = Date.now();
-                    failCount = 0;
-                    cloudState = 'ready';
-                    lastErrorMsg = '';
-                    lastErrorDetail = '';
-
-                    const stillPending = diffStates(currentState(), base);
-                    if (stillPending.length === 0) {
-                        dayStates = clone(base.dayStates);
-                        appointments = clone(base.appointments);
-                    } else {
-                        // Unisce comunque i nuovi dati remoti (es. febbraio/marzo) con le sole modifiche locali ancora pendenti
-                        const merged = applyOps(base, stillPending);
-                        dayStates = merged.dayStates;
-                        appointments = merged.appointments;
-                    }
-                    renderCalendar();
-                    saveLocalState();
-                } catch (e) {
-                    failCount++;
-                    const [msg, detail] = classifyError(e);
-                    lastErrorMsg = msg;
-                    lastErrorDetail = detail;
-                    cloudState = 'error';
-                    console.warn('Sync REST fallita:', msg, detail);
-                    if (force) showToast(`${msg}: ${detail}`, 3500);
-                } finally {
-                    syncRunning = false;
+                    cloudState = 'syncing';
                     refreshSyncBadge();
-                    if (syncAgain) {
-                        syncAgain = false;
-                        syncNow();
+
+                    try {
+                        const result = await runTransaction(db, async (transaction) => {
+                            const snapshot = await transaction.get(sharedDocRef);
+                            const remoteState = readSnapshotState(snapshot);
+                            const merged = applyOps(remoteState, localOps);
+                            if (localOps.length || !snapshot.exists()) {
+                                transaction.set(sharedDocRef, {
+                                    dayStates: merged.dayStates,
+                                    appointments: merged.appointments,
+                                    updatedAt: Date.now()
+                                });
+                            }
+                            return merged;
+                        });
+
+                        base = normalizeState(result);
+                        // Non perdere eventuali modifiche fatte dall'utente mentre
+                        // la transazione era in corso.
+                        const newerOps = diffStates(currentState(), localSnapshot);
+                        const visible = applyOps(base, newerOps);
+                        dayStates = visible.dayStates;
+                        appointments = visible.appointments;
+                        lastSyncAt = Date.now();
+                        failCount = 0;
+                        cloudState = 'ready';
+                        lastErrorMsg = '';
+                        lastErrorDetail = '';
+                        saveLocalState();
+                        renderCalendar();
+                    } catch (e) {
+                        failCount++;
+                        const [msg, detail] = classifyError(e);
+                        lastErrorMsg = msg;
+                        lastErrorDetail = detail;
+                        cloudState = 'error';
+                        console.warn('Sincronizzazione Firestore fallita:', msg, detail, e);
+                        if (force) showToast(`${msg}: ${detail}`, 3500);
+                    } finally {
+                        refreshSyncBadge();
                     }
-                }
+                }).catch((e) => {
+                    console.error('Coda sincronizzazione:', e);
+                });
+                return syncQueue;
             }
 
             async function startCloud() {
-                if (cloudStarting) return;
+                if (cloudStarting || user) return;
                 cloudStarting = true;
                 try {
                     const config = (typeof __firebase_config !== 'undefined')
@@ -744,23 +664,44 @@
                     cloudConfig = config;
                     const app = initializeApp(config);
                     const auth = getAuth(app);
+                    const cred = (typeof __initial_auth_token !== 'undefined' && __initial_auth_token)
+                        ? await signInWithCustomToken(auth, __initial_auth_token)
+                        : await signInAnonymously(auth);
 
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                        user = cred.user;
-                    } else {
-                        const cred = await signInAnonymously(auth);
-                        user = cred.user;
-                    }
+                    user = cred.user;
+                    db = getFirestore(app);
+                    sharedDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'agenda', 'shared_state');
+
+                    // onSnapshot consegna gli aggiornamenti appena Firestore li riceve:
+                    // non c'è più attesa del timer di polling.
+                    unsubscribeRemote = onSnapshot(sharedDocRef, { includeMetadataChanges: true }, (snapshot) => {
+                        if (snapshot.metadata.fromCache && !snapshot.exists()) {
+                            refreshSyncBadge();
+                            return;
+                        }
+                        applyRemoteState(readSnapshotState(snapshot));
+                        if (!snapshot.metadata.hasPendingWrites) {
+                            lastSyncAt = Date.now();
+                            if (cloudState !== 'error') cloudState = 'ready';
+                            refreshSyncBadge();
+                        }
+                    }, (e) => {
+                        const [msg, detail] = classifyError(e);
+                        lastErrorMsg = msg;
+                        lastErrorDetail = detail;
+                        cloudState = 'error';
+                        console.warn('Listener Firestore fallito:', e);
+                        refreshSyncBadge();
+                    });
 
                     cloudState = 'ready';
-                    await syncNow();
+                    await syncNow({ force: true });
                 } catch (e) {
                     const [msg, detail] = classifyError(e);
                     lastErrorMsg = msg;
                     lastErrorDetail = detail;
                     cloudState = 'error';
-                    console.warn('Auth cloud fallita:', msg, detail);
+                    console.warn('Avvio cloud fallito:', msg, detail, e);
                     refreshSyncBadge();
                 } finally {
                     cloudStarting = false;
@@ -788,16 +729,20 @@
                 });
             }
 
-            setInterval(() => {
-                if (document.hidden || !navigator.onLine) return;
-                if (failCount >= 3 && !hasUnsyncedChanges()) return;
-                syncNow();
-            }, POLL_MS);
-
-            window.addEventListener('online', () => { failCount = 0; refreshSyncBadge(); syncNow(); });
+            window.addEventListener('online', () => {
+                failCount = 0;
+                refreshSyncBadge();
+                syncNow({ force: true });
+            });
             window.addEventListener('offline', refreshSyncBadge);
             document.addEventListener('visibilitychange', () => {
-                if (!document.hidden) { failCount = 0; syncNow(); }
+                if (!document.hidden) {
+                    failCount = 0;
+                    syncNow({ force: true });
+                }
+            });
+            window.addEventListener('beforeunload', () => {
+                if (unsubscribeRemote) unsubscribeRemote();
             });
 
             // --- CALCOLI PREVENTIVI (TOTALE SENZA DIVISIONE PER GIORNO) ---
