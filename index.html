@@ -330,7 +330,7 @@
         import { getFirestore, doc, onSnapshot, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         (async function() {
-            const APP_VERSION = 'v1.4.0';
+            const APP_VERSION = 'v1.4.1';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
             const POLL_MS = 8000;
@@ -454,8 +454,62 @@
             let syncRunning = false;
             let syncAgain = false;
             let failCount = 0;
+            // Protezione anti-perdita: se il cloud risulta più vecchio della
+            // base locale già sincronizzata, sospende gli aggiornamenti automatici.
+            let destructiveSyncConflict = false;
+            let conflictToastShown = false;
+            const SAFETY_BACKUP_PREFIX = 'claudia_bindi_booking_safety_backup_v1_';
 
             const currentState = () => ({ dayStates, appointments });
+
+            function stateHasData(state) {
+                return SECTIONS.some(section => Object.keys((state && state[section]) || {}).length > 0);
+            }
+
+            function findRemoteRegressions(remoteState, referenceState) {
+                const missing = [];
+                for (const section of SECTIONS) {
+                    const remote = (remoteState && remoteState[section]) || {};
+                    const reference = (referenceState && referenceState[section]) || {};
+                    for (const key of Object.keys(reference)) {
+                        if (!(key in remote)) missing.push(`${section}.${key}`);
+                    }
+                }
+                return missing;
+            }
+
+            function preserveLocalSafetyBackup(reason) {
+                try {
+                    const raw = JSON.stringify({
+                        dayStates,
+                        appointments,
+                        base,
+                        updatedAt: Date.now()
+                    });
+                    if (!stateHasData(currentState())) return;
+                    const key = SAFETY_BACKUP_PREFIX + Date.now();
+                    localStorage.setItem(key, JSON.stringify({
+                        reason,
+                        createdAt: new Date().toISOString(),
+                        state: raw
+                    }));
+                    console.warn('Backup locale di sicurezza creato:', key);
+                } catch (e) {
+                    console.error('Impossibile creare il backup locale di sicurezza:', e);
+                }
+            }
+
+            function pauseForDestructiveConflict(missingKeys) {
+                destructiveSyncConflict = true;
+                cloudState = 'error';
+                lastErrorMsg = 'Conflitto: dati cloud mancanti';
+                lastErrorDetail = `Firestore non contiene ${missingKeys.length} elementi presenti nell’ultima base locale. Sincronizzazione sospesa per evitare perdite.`;
+                if (!conflictToastShown) {
+                    conflictToastShown = true;
+                    showToast('Attenzione: dati cloud incompleti. Ho bloccato la sincronizzazione automatica per proteggere i dati locali.', 6000);
+                }
+                refreshSyncBadge();
+            }
 
             function diffStates(next, prev) {
                 const ops = [];
@@ -564,6 +618,19 @@
             }
 
             function applyRemoteState(remoteState) {
+                if (destructiveSyncConflict) return false;
+                // Un aggiornamento remoto non può eliminare elementi già presenti
+                // nell'ultima base locale confermata: potrebbe essere un cloud
+                // incompleto o una cache/progetto errato. In tal caso si conserva
+                // lo stato locale e si mette in pausa la sincronizzazione.
+                const regressions = findRemoteRegressions(remoteState, base);
+                if (regressions.length) {
+                    if (stateHasData(currentState())) preserveLocalSafetyBackup('remote-regression');
+                    pauseForDestructiveConflict(regressions);
+                    return false;
+                }
+                if (destructiveSyncConflict) return false;
+
                 // Conserva le modifiche locali non ancora confermate e incorpora
                 // tutte le modifiche arrivate dagli altri dispositivi.
                 const pending = diffStates(currentState(), base);
@@ -579,9 +646,11 @@
                     lastSyncAt = Date.now();
                     cloudState = 'ready';
                 }
+                return true;
             }
 
             async function syncNow({ force = false } = {}) {
+                if (destructiveSyncConflict) { refreshSyncBadge(); return; }
                 if (cloudState === 'nokeys') { refreshSyncBadge(); return; }
                 if (!user || !sharedDocRef) {
                     if (navigator.onLine && !cloudStarting) startCloud();
@@ -605,6 +674,13 @@
                         const result = await runTransaction(db, async (transaction) => {
                             const snapshot = await transaction.get(sharedDocRef);
                             const remoteState = readSnapshotState(snapshot);
+                            const regressions = findRemoteRegressions(remoteState, base);
+                            if (regressions.length) {
+                                const conflict = new Error('Firestore contiene meno dati dell’ultima base locale confermata.');
+                                conflict.code = 'data-loss-prevention/conflict';
+                                conflict.missingKeys = regressions;
+                                throw conflict;
+                            }
                             const merged = applyOps(remoteState, localOps);
                             if (localOps.length || !snapshot.exists()) {
                                 transaction.set(sharedDocRef, {
@@ -632,6 +708,11 @@
                         renderCalendar();
                     } catch (e) {
                         failCount++;
+                        if (e && e.code === 'data-loss-prevention/conflict') {
+                            if (stateHasData(currentState())) preserveLocalSafetyBackup('transaction-regression');
+                            pauseForDestructiveConflict(e.missingKeys || []);
+                            return;
+                        }
                         const [msg, detail] = classifyError(e);
                         lastErrorMsg = msg;
                         lastErrorDetail = detail;
@@ -718,6 +799,10 @@
                 syncStatusBadge.addEventListener('click', () => {
                     if (cloudState === 'nokeys') {
                         showToast('Configura i Secrets Firebase su GitHub per il cloud', 3200);
+                        return;
+                    }
+                    if (destructiveSyncConflict) {
+                        showToast('Sincronizzazione sospesa per proteggere i dati: serve una verifica manuale del database.', 5000);
                         return;
                     }
                     if (cloudState === 'error' && lastErrorDetail) {
