@@ -74,7 +74,7 @@
                     <span>Connessione...</span>
                 </span>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.0.2
+                    v1.0.3
                 </button>
             </div>
 
@@ -241,7 +241,7 @@
                     <span>Giorno Libero</span>
                 </div>
             </div>
-            <p>I dati vengono salvati automaticamente in locale nel tuo browser.</p>
+            <p>Salvato subito in locale e sincronizzato in cloud quando disponibile.</p>
         </footer>
     </main>
 
@@ -314,7 +314,8 @@
 
         (async function() {
             // --- VERSIONE APP ---
-            const APP_VERSION = 'v1.0.2';
+            const APP_VERSION = 'v1.0.3';
+            const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const versionBtn = document.getElementById('versionBtn');
             const syncStatusBadge = document.getElementById('syncStatusBadge');
             if (versionBtn) versionBtn.textContent = APP_VERSION;
@@ -384,7 +385,34 @@
             let activeMode = 'appointment'; // 'appointment' | 'available' | 'off' | 'clear'
             let dayStates = {}; // Mappa "YYYY-MM-DD" -> 'available' | 'off'
             let appointments = {}; // Mappa "YYYY-MM-DD" -> { id, clientName, quoteStr, fedeDeposit, durationDays }
+            let lastUpdatedAt = 0;
             let editingDateKey = null;
+            let hasReceivedRemoteSnapshot = false;
+
+            function loadLocalState() {
+                try {
+                    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+                    if (!raw) return;
+                    const parsed = JSON.parse(raw);
+                    dayStates = parsed.dayStates || {};
+                    appointments = parsed.appointments || {};
+                    lastUpdatedAt = Number(parsed.updatedAt || 0);
+                } catch (e) {
+                    console.warn('Impossibile leggere la cache locale:', e);
+                }
+            }
+
+            function saveLocalState() {
+                try {
+                    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
+                        dayStates,
+                        appointments,
+                        updatedAt: lastUpdatedAt
+                    }));
+                } catch (e) {
+                    console.warn('Impossibile salvare in cache locale:', e);
+                }
+            }
 
             // Riferimenti Cloud
             let db = null;
@@ -470,18 +498,59 @@
                     onSnapshot(calendarDocRef, (snapshot) => {
                         if (snapshot.exists()) {
                             const data = snapshot.data() || {};
-                            dayStates = data.dayStates || {};
-                            appointments = data.appointments || {};
+                            const remoteUpdatedAt = Number(data.updatedAt || 0);
+                            const remoteHasData = Object.keys(data.appointments || {}).length > 0 || Object.keys(data.dayStates || {}).length > 0;
+                            const localHasData = Object.keys(appointments).length > 0 || Object.keys(dayStates).length > 0;
+
+                            if (!hasReceivedRemoteSnapshot && localHasData && (!remoteHasData || lastUpdatedAt > remoteUpdatedAt)) {
+                                // Protegge i dati locali se il cloud è vuoto o più vecchio al primo avvio
+                                saveData();
+                            } else {
+                                dayStates = data.dayStates || {};
+                                appointments = data.appointments || {};
+                                lastUpdatedAt = remoteUpdatedAt;
+                                saveLocalState();
+                            }
+                            hasReceivedRemoteSnapshot = true;
                             renderCalendar();
+                        } else {
+                            hasReceivedRemoteSnapshot = true;
+                            if (Object.keys(appointments).length > 0 || Object.keys(dayStates).length > 0) {
+                                saveData();
+                            }
                         }
                         setSyncStatus('online', 'Sincronizzato');
                     }, (error) => {
                         console.error('Errore sincronizzazione:', error);
-                        setSyncStatus('error', 'Errore sync');
+                        setSyncStatus('offline', 'Solo locale');
                     });
                 } catch (e) {
                     console.error('Errore inizializzazione cloud:', e);
-                    setSyncStatus('error', 'Offline');
+                    setSyncStatus('offline', 'Solo locale');
+                }
+            }
+
+            async function saveData() {
+                lastUpdatedAt = Date.now();
+                saveLocalState();
+
+                if (!user || !calendarDocRef) {
+                    setSyncStatus('offline', 'Salvato in locale');
+                    return;
+                }
+
+                setSyncStatus('saving', 'Salvataggio...');
+                try {
+                    await setDoc(calendarDocRef, {
+                        dayStates,
+                        appointments,
+                        updatedAt: lastUpdatedAt
+                    }, { merge: true });
+                    setSyncStatus('online', 'Sincronizzato');
+                } catch (e) {
+                    console.error('Errore nel salvataggio cloud:', e);
+                    setSyncStatus('offline', 'Solo locale');
+                    showToast('Salvato in locale (cloud in attesa)');
                 }
             }
 
@@ -845,6 +914,7 @@
             });
 
             // --- AVVIO ---
+            loadLocalState();
             updateModeButtonsUI();
             renderCalendar();
             await initCloudSync();
