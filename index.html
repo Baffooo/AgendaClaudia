@@ -174,7 +174,7 @@
             <div>
                 <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Progetti in agenda</span>
                 <p id="statAppointmentsCount" class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">0</p>
-                <p class="text-[11px] text-gray-400 mt-0.5">Clienti unici nel mese corrente</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">Giorni con appuntamento nel mese</p>
             </div>
         </section>
 
@@ -959,6 +959,7 @@
                 let totalMin = 0;
                 let totalMax = 0;
                 let totalFede = 0;
+                let appointmentDaysCount = 0;
 
                 // Costruisci array di 7 colonne per settimana
                 const slots = [];
@@ -972,6 +973,7 @@
                     const appt = appointments[dateKey] || null;
                     const status = dayStates[dateKey] || null;
                     if (appt) {
+                        appointmentDaysCount++;
                         if (!seenApptIds.has(appt.id)) {
                             seenApptIds.add(appt.id);
                             const range = parseQuoteRange(appt.quoteStr);
@@ -1125,7 +1127,7 @@
                 const netMax = Math.max(0, totalMax - totalFede);
                 statNetIncome.textContent = formatRangeEuro(netMin, netMax);
                 statFedeDeposit.textContent = formatEuro(totalFede);
-                statAppointmentsCount.textContent = seenApptIds.size;
+                statAppointmentsCount.textContent = appointmentDaysCount;
             }
 
             prevMonthBtn.addEventListener('click', () => {
