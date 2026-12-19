@@ -685,6 +685,52 @@
                         const parentUrl = baseUrl.slice(0, baseUrl.lastIndexOf('/'));
                         const docId = baseUrl.slice(baseUrl.lastIndexOf('/') + 1);
                         const token = await user.getIdToken();
+                        const createRes = await fetch(`${parentUrl}?documentId=${encodeURIComponent(docId)}`, {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': 'Bearer ' + token,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({ fields })
+                        });
+                        if (!createRes.ok) {
+                            const text = await createRes.text();
+                            const createErr = new Error(`HTTP ${createRes.status}`);
+                            createErr.status = createRes.status;
+                            createErr.detail = text;
+                            throw createErr;
+                        }
+                        return await createRes.json();
+                    }
+                    throw err;
+                }
+            }
+
+            function classifyError(e) {
+                if (!e) return ['Errore sincronizzazione', 'Dettaglio non disponibile'];
+                if (e.name === 'AbortError') return ['Timeout rete', 'Richiesta scaduta'];
+                if (e.status === 403) return ['Permessi Firestore', e.detail || 'Accesso negato'];
+                if (e.status === 404) return ['Database non trovato', e.detail || 'Verifica Firestore (default)'];
+                if (e.status) return [`Errore HTTP ${e.status}`, e.detail || e.message || ''];
+                return ['Errore sync', e.message || String(e)];
+            }
+
+            async function syncNow(opts = {}) {
+                const force = !!opts.force;
+                if (cloudState === 'nokeys' || !user || !cloudConfig || !navigator.onLine) {
+                    refreshSyncBadge();
+                    return;
+                }
+                if (syncRunning) {
+                    syncAgain = true;
+                    return;
+                }
+                syncRunning = true;
+                refreshSyncBadge();
+                try {
+                    const localSnapshot = clone(currentState());
+                    const remote = await readRemote();
+
                     // Se l'utente tocca il badge durante un conflitto:
                     // - se il cloud ha più elementi del locale, importa dal cloud senza sovrascrivere Firestore
                     // - se il locale ha più elementi del cloud, carica i dati locali completi su Firestore
