@@ -69,12 +69,12 @@
 
             <!-- Badge Versione + Stato Sync -->
             <div class="flex items-center gap-2 self-start sm:self-center">
-                <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-gray-100 text-gray-500 border border-gray-200/80">
+                <button id="syncStatusBadge" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-gray-100 text-gray-500 border border-gray-200/80" title="Tocca per i dettagli e per forzare la sincronizzazione">
                     <span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
                     <span>Connessione...</span>
-                </span>
+                </button>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.1.1
+                    v1.2.0
                 </button>
             </div>
 
@@ -241,7 +241,7 @@
                     <span>Giorno Libero</span>
                 </div>
             </div>
-            <p>Salvato subito in locale e sincronizzato in cloud automaticamente (anche dopo un periodo offline).</p>
+            <p>Salvato subito in locale e sincronizzato col cloud ogni pochi secondi.</p>
         </footer>
     </main>
 
@@ -300,7 +300,7 @@
     </div>
 
     <!-- Toast Notification (sostituisce alert) -->
-    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 max-w-[92vw] text-center bg-gray-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
         Messaggio
     </div>
 
@@ -308,27 +308,20 @@
     <script src="./config.js"></script>
 
     <script type="module">
+        // Firebase Auth serve solo per ottenere il token di accesso anonimo.
+        // I dati viaggiano con normali richieste HTTPS (REST) verso Firestore:
+        // niente canale in tempo reale che su mobile può restare appeso.
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
-            getFirestore,
-            initializeFirestore,
-            memoryLocalCache,
-            doc,
-            setDoc,
-            updateDoc,
-            onSnapshot,
-            deleteField,
-            FieldPath,
-            enableNetwork,
-            disableNetwork
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         (async function() {
             // --- VERSIONE APP ---
-            const APP_VERSION = 'v1.1.1';
+            const APP_VERSION = 'v1.2.0';
             const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
             const SECTIONS = ['dayStates', 'appointments'];
+            const POLL_MS = 8000;
+            const REQUEST_TIMEOUT_MS = 15000;
+
             const versionBtn = document.getElementById('versionBtn');
             const syncStatusBadge = document.getElementById('syncStatusBadge');
             if (versionBtn) versionBtn.textContent = APP_VERSION;
@@ -372,6 +365,7 @@
             }
 
             const clone = (o) => JSON.parse(JSON.stringify(o));
+            const emptyState = () => ({ dayStates: {}, appointments: {} });
 
             // Serializzazione stabile (ordine chiavi irrilevante) per confrontare oggetti
             function stable(v) {
@@ -390,25 +384,26 @@
 
             function setSyncStatus(status, label) {
                 if (!syncStatusBadge) return;
+                const base = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ';
                 if (status === 'online') {
-                    syncStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
-                    syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${label}</span>`;
+                    syncStatusBadge.className = base + 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                    syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>${escapeHtml(label)}</span>`;
                 } else if (status === 'offline') {
-                    syncStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200';
-                    syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>${label}</span>`;
+                    syncStatusBadge.className = base + 'bg-amber-50 text-amber-700 border-amber-200';
+                    syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>${escapeHtml(label)}</span>`;
                 } else {
-                    syncStatusBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-gray-100 text-gray-700 border border-gray-300';
-                    syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span><span>${label}</span>`;
+                    syncStatusBadge.className = base + 'bg-gray-100 text-gray-700 border-gray-300';
+                    syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span><span>${escapeHtml(label)}</span>`;
                 }
             }
 
-            function showToast(msg) {
+            function showToast(msg, ms = 2200) {
                 toastEl.textContent = msg;
                 toastEl.classList.remove('opacity-0');
                 clearTimeout(toastTimeout);
                 toastTimeout = setTimeout(() => {
                     toastEl.classList.add('opacity-0');
-                }, 2200);
+                }, ms);
             }
 
             // Controllo aggiornamento forzando il bypass della cache da mobile
@@ -434,27 +429,23 @@
             let editingDateKey = null;
 
             // Ultimo stato CONFERMATO dal server. La differenza tra lo stato corrente e "base"
-            // sono le modifiche locali non ancora sincronizzate (vengono ri-applicate, mai perse).
-            let base = { dayStates: {}, appointments: {} };
+            // sono le modifiche locali non ancora sincronizzate: vengono ri-applicate, mai perse.
+            let base = emptyState();
 
-            // Riferimenti Cloud
-            let db = null;
+            // Cloud
             let user = null;
-            let calendarDocRef = null;
+            let cloudConfig = null;
             let cloudState = 'init'; // 'init' | 'nokeys' | 'ready' | 'error'
-            let remoteExists = null;
-            let firstSnapshotHandled = false;
+            let lastErrorMsg = '';
+            let lastErrorDetail = '';
+            let lastSyncAt = 0;
             let cloudStarting = false;
-            let pendingSince = 0;     // da quando ci sono modifiche non ancora confermate dal server
-            let lastErrorCode = '';
-
-            function markProgress() {
-                pendingSince = hasUnsyncedChanges() ? Date.now() : 0;
-            }
+            let syncRunning = false;
+            let syncAgain = false;
 
             const currentState = () => ({ dayStates, appointments });
 
-            // --- DIFF / MERGE (modifiche per singolo giorno, non sovrascrittura dell'intero documento) ---
+            // --- DIFF / MERGE (per singolo giorno, non sovrascrittura dell'intero documento) ---
             function diffStates(next, prev) {
                 const ops = [];
                 for (const s of SECTIONS) {
@@ -484,6 +475,8 @@
                 return out;
             }
 
+            const hasUnsyncedChanges = () => diffStates(currentState(), base).length > 0;
+
             // --- CACHE LOCALE ---
             function loadLocalState() {
                 try {
@@ -512,9 +505,9 @@
                 }
             }
 
-            // --- STATO SINCRONIZZAZIONE (badge) ---
-            function hasUnsyncedChanges() {
-                return diffStates(currentState(), base).length > 0;
+            // --- BADGE DI STATO ---
+            function timeLabel(ts) {
+                return new Date(ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
             }
 
             function refreshSyncBadge() {
@@ -523,114 +516,207 @@
                     setSyncStatus('offline', 'Chiavi mancanti · solo locale');
                 } else if (!navigator.onLine) {
                     setSyncStatus('offline', pending ? 'Offline · modifiche in coda' : 'Offline');
+                } else if (cloudState === 'error') {
+                    setSyncStatus('offline', (lastErrorMsg || 'Errore sincronizzazione') + (pending ? ' · modifiche in coda' : ''));
                 } else if (cloudState === 'init') {
                     setSyncStatus('saving', 'Connessione...');
-                } else if (cloudState === 'error') {
-                    const code = lastErrorCode ? ` (${lastErrorCode})` : '';
-                    setSyncStatus('offline', (pending ? 'Errore · modifiche in coda' : 'Errore sincronizzazione') + code);
                 } else if (pending) {
-                    const slow = pendingSince && (Date.now() - pendingSince > 10000);
-                    setSyncStatus('saving', slow ? 'Rete lenta · riprovo...' : 'Sincronizzo...');
+                    setSyncStatus('saving', 'Sincronizzo...');
                 } else {
-                    setSyncStatus('online', 'Sincronizzato');
+                    setSyncStatus('online', 'Sincronizzato' + (lastSyncAt ? ' ' + timeLabel(lastSyncAt) : ''));
                 }
             }
 
-            // --- INVIO MODIFICHE AL CLOUD ---
-            function pushPending() {
-                if (!db || !user || !calendarDocRef) return;
-                const ops = diffStates(currentState(), base);
-                if (ops.length === 0) return;
+            // --- FIRESTORE REST ---
+            function docUrl() {
+                const pid = encodeURIComponent(cloudConfig.projectId);
+                return `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents/artifacts/${encodeURIComponent(appId)}/public/data/agenda/shared_state`;
+            }
 
-                const fullDoc = () => ({ ...clone(currentState()), updatedAt: Date.now() });
+            function toFsValue(v) {
+                if (v === null || v === undefined) return { nullValue: null };
+                if (typeof v === 'string') return { stringValue: v };
+                if (typeof v === 'boolean') return { booleanValue: v };
+                if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+                if (Array.isArray(v)) return { arrayValue: { values: v.map(toFsValue) } };
+                const fields = {};
+                for (const k of Object.keys(v)) fields[k] = toFsValue(v[k]);
+                return { mapValue: { fields } };
+            }
 
-                // Conferma del server: queste modifiche ora fanno parte dello stato condiviso.
-                // Non dipendiamo più dall'evento di snapshot per far sparire "Sincronizzo...".
-                const confirm = () => {
-                    base = applyOps(base, ops);
-                    remoteExists = true;
-                    cloudState = 'ready';
-                    lastErrorCode = '';
-                    saveLocalState();
-                    markProgress();
-                    refreshSyncBadge();
-                };
-                const fail = (e) => {
-                    console.error('Errore salvataggio cloud:', e);
-                    lastErrorCode = (e && e.code) ? String(e.code).replace('permission-denied', 'permessi') : 'errore';
-                    cloudState = 'error';
-                    refreshSyncBadge();
-                };
-
-                // Il documento non esiste ancora: lo creiamo con lo stato completo
-                if (remoteExists === false) {
-                    setDoc(calendarDocRef, fullDoc()).then(confirm).catch(fail);
-                    return;
+            function fromFsValue(v) {
+                if (!v || typeof v !== 'object') return null;
+                if ('stringValue' in v) return v.stringValue;
+                if ('integerValue' in v) return Number(v.integerValue);
+                if ('doubleValue' in v) return v.doubleValue;
+                if ('booleanValue' in v) return v.booleanValue;
+                if ('nullValue' in v) return null;
+                if ('timestampValue' in v) return v.timestampValue;
+                if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFsValue);
+                if ('mapValue' in v) {
+                    const out = {};
+                    const f = v.mapValue.fields || {};
+                    for (const k of Object.keys(f)) out[k] = fromFsValue(f[k]);
+                    return out;
                 }
+                return null;
+            }
 
-                // Aggiornamento "chirurgico": solo i giorni modificati/eliminati.
-                // (Il vecchio setDoc con merge:true non cancellava mai le chiavi rimosse.)
-                const args = [];
-                for (const op of ops) {
-                    args.push(new FieldPath(op.section, op.key));
-                    args.push(op.remove ? deleteField() : op.value);
-                }
-                args.push('updatedAt', Date.now());
-
-                updateDoc(calendarDocRef, ...args).then(confirm).catch(async (e) => {
-                    if (e && e.code === 'not-found') {
-                        try {
-                            await setDoc(calendarDocRef, fullDoc());
-                            confirm();
-                        } catch (e2) {
-                            fail(e2);
+            async function fsFetch(url, opts) {
+                const ctl = new AbortController();
+                const timer = setTimeout(() => ctl.abort(), REQUEST_TIMEOUT_MS);
+                try {
+                    const token = await user.getIdToken();
+                    return await fetch(url, {
+                        ...opts,
+                        signal: ctl.signal,
+                        headers: {
+                            'Authorization': 'Bearer ' + token,
+                            'Content-Type': 'application/json'
                         }
-                    } else {
-                        fail(e);
+                    });
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
+
+            async function httpError(res) {
+                let body = {};
+                try { body = await res.json(); } catch (_) {}
+                const err = new Error((body.error && body.error.message) || ('HTTP ' + res.status));
+                err.httpStatus = res.status;
+                err.fsStatus = (body.error && body.error.status) || '';
+                return err;
+            }
+
+            // Legge il documento condiviso. Restituisce { exists, state }.
+            async function pullRemote() {
+                const res = await fsFetch(docUrl(), { method: 'GET' });
+                if (res.status === 404) {
+                    const err = await httpError(res);
+                    if (/database.*does not exist/i.test(err.message)) throw err; // database mai creato
+                    return { exists: false, state: emptyState() };
+                }
+                if (!res.ok) throw await httpError(res);
+                const d = await res.json();
+                const f = d.fields || {};
+                return {
+                    exists: true,
+                    state: normalizeState({
+                        dayStates: f.dayStates ? fromFsValue(f.dayStates) : {},
+                        appointments: f.appointments ? fromFsValue(f.appointments) : {}
+                    })
+                };
+            }
+
+            // Scrive SOLO i giorni modificati/eliminati (updateMask): le cancellazioni funzionano
+            // e due dispositivi non si sovrascrivono a vicenda.
+            async function pushRemote(ops) {
+                const params = new URLSearchParams();
+                const fields = {};
+                for (const op of ops) {
+                    const safeKey = String(op.key).replace(/\\/g, '\\\\').replace(/`/g, '\\`');
+                    params.append('updateMask.fieldPaths', `${op.section}.\`${safeKey}\``);
+                    if (!op.remove) {
+                        if (!fields[op.section]) fields[op.section] = { mapValue: { fields: {} } };
+                        fields[op.section].mapValue.fields[op.key] = toFsValue(op.value);
                     }
+                }
+                params.append('updateMask.fieldPaths', 'updatedAt');
+                fields.updatedAt = { integerValue: String(Date.now()) };
+
+                const res = await fsFetch(docUrl() + '?' + params.toString(), {
+                    method: 'PATCH',
+                    body: JSON.stringify({ fields })
                 });
+                if (!res.ok) throw await httpError(res);
+            }
+
+            function describeError(e) {
+                lastErrorDetail = (e && (e.message || e.fsStatus || e.name)) ? String(e.message || e.fsStatus || e.name) : 'errore sconosciuto';
+                if (e && e.name === 'AbortError') return 'Timeout di rete';
+                if (e && e.httpStatus === 403 || (e && e.fsStatus === 'PERMISSION_DENIED')) return 'Permessi negati (regole Firestore)';
+                if (e && (e.httpStatus === 401 || e.fsStatus === 'UNAUTHENTICATED')) return 'Accesso non valido';
+                if (e && /database.*does not exist/i.test(e.message || '')) return 'Database Firestore non creato';
+                if (e && e.httpStatus === 429) return 'Troppe richieste, riprovo';
+                if (e && e.httpStatus) return 'Errore server ' + e.httpStatus;
+                if (e && e.code && String(e.code).startsWith('auth/')) return 'Accesso fallito (' + e.code + ')';
+                if (e instanceof TypeError) return 'Firestore irraggiungibile (rete o blocco)';
+                return 'Errore sincronizzazione';
+            }
+
+            // Un solo ciclo alla volta: invia le modifiche locali, poi legge lo stato condiviso e lo unisce.
+            async function syncNow() {
+                if (!user || !cloudConfig) return;
+                if (syncRunning) { syncAgain = true; return; }
+                syncRunning = true;
+                try {
+                    do {
+                        syncAgain = false;
+
+                        // 1) Invia le modifiche locali non ancora confermate
+                        const ops = diffStates(currentState(), base);
+                        if (ops.length) {
+                            await pushRemote(ops);
+                            base = applyOps(base, ops);
+                            saveLocalState();
+                            refreshSyncBadge();
+                        }
+
+                        // 2) Leggi lo stato condiviso e uniscilo a eventuali modifiche fatte nel frattempo
+                        const remote = await pullRemote();
+                        const localOps = diffStates(currentState(), remote.exists ? base : emptyState());
+                        const merged = localOps.length ? applyOps(remote.state, localOps) : remote.state;
+
+                        const before = stable(currentState());
+                        base = clone(remote.state);
+                        dayStates = merged.dayStates;
+                        appointments = merged.appointments;
+                        saveLocalState();
+                        if (stable(currentState()) !== before) renderCalendar();
+
+                        if (localOps.length) syncAgain = true; // c'è ancora qualcosa da inviare
+                    } while (syncAgain);
+
+                    cloudState = 'ready';
+                    lastErrorMsg = '';
+                    lastErrorDetail = '';
+                    lastSyncAt = Date.now();
+                } catch (e) {
+                    console.error('Errore di sincronizzazione:', e);
+                    cloudState = 'error';
+                    lastErrorMsg = describeError(e);
+                } finally {
+                    syncRunning = false;
+                    refreshSyncBadge();
+                }
             }
 
             // Unico punto di salvataggio: locale immediato + invio al cloud
             function saveData() {
                 saveLocalState();
-                if (!pendingSince && hasUnsyncedChanges()) pendingSince = Date.now();
                 refreshSyncBadge();
-                pushPending();
+                syncNow();
             }
 
-            // --- AVVIO CLOUD ---
-            async function initCloudSync() {
-                if (cloudStarting || cloudState === 'ready') return;
+            async function initCloud() {
+                if (cloudStarting || user) return;
                 cloudStarting = true;
                 try {
                     const config = (typeof __firebase_config !== 'undefined')
                         ? JSON.parse(__firebase_config)
                         : (window.FIREBASE_CONFIG || null);
 
-                    if (!config || !config.apiKey) {
+                    if (!config || !config.apiKey || !config.projectId) {
                         cloudState = 'nokeys';
                         refreshSyncBadge();
                         return;
                     }
+                    cloudConfig = config;
 
                     const app = initializeApp(config);
-
-                    // Long polling forzato (molto più affidabile di WebChannel su reti mobili, proxy e
-                    // Safari) e cache in memoria: le modifiche offline sono già protette dal nostro
-                    // salvataggio locale + merge, quindi evitiamo la cache IndexedDB multi-tab di
-                    // Firestore che su mobile può lasciare le scritture bloccate "in attesa".
-                    try {
-                        db = initializeFirestore(app, {
-                            localCache: memoryLocalCache(),
-                            experimentalForceLongPolling: true
-                        });
-                    } catch (e) {
-                        console.warn('initializeFirestore fallito, uso fallback:', e);
-                        db = getFirestore(app);
-                    }
-
                     const auth = getAuth(app);
+
                     if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                         const cred = await signInWithCustomToken(auth, __initial_auth_token);
                         user = cred.user;
@@ -644,113 +730,47 @@
                         }
                     }
 
-                    if (!user) {
-                        cloudState = 'error';
-                        refreshSyncBadge();
-                        return;
-                    }
-
-                    calendarDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'agenda', 'shared_state');
-                    cloudState = 'ready';
-
-                    onSnapshot(calendarDocRef, { includeMetadataChanges: true }, (snapshot) => {
-                        remoteExists = snapshot.exists();
-                        cloudState = 'ready';
-
-                        // Snapshot "eco" delle nostre scritture ancora non confermate:
-                        // lo stato locale è già più avanti, non lo tocchiamo.
-                        if (snapshot.metadata.hasPendingWrites) {
-                            refreshSyncBadge();
-                            return;
-                        }
-
-                        const remote = normalizeState(snapshot.exists() ? snapshot.data() : {});
-                        // Se il documento non esiste ancora, tutto ciò che è locale è "da inviare"
-                        const baseForDiff = snapshot.exists() ? base : { dayStates: {}, appointments: {} };
-                        const localOps = diffStates(currentState(), baseForDiff);
-
-                        // 3-way merge: stato del server + modifiche locali non ancora confermate
-                        const merged = localOps.length ? applyOps(remote, localOps) : remote;
-
-                        base = clone(remote);
-                        dayStates = merged.dayStates;
-                        appointments = merged.appointments;
-                        saveLocalState();
-                        renderCalendar();
-
-                        if (!firstSnapshotHandled) {
-                            firstSnapshotHandled = true;
-                            pushPending(); // invia ciò che è stato modificato prima che il cloud fosse pronto
-                        }
-                        markProgress();
-                        refreshSyncBadge();
-                    }, (error) => {
-                        console.error('Errore sincronizzazione:', error);
-                        cloudState = 'error';
-                        refreshSyncBadge();
-                    });
-
                     refreshSyncBadge();
+                    await syncNow();
                 } catch (e) {
                     console.error('Errore inizializzazione cloud:', e);
+                    user = null;
                     cloudState = 'error';
+                    lastErrorMsg = describeError(e);
                     refreshSyncBadge();
                 } finally {
                     cloudStarting = false;
                 }
             }
 
-            // Riconnessione quando torna la rete o l'app torna in primo piano (utile su mobile)
-            window.addEventListener('online', () => {
-                if (cloudState !== 'ready') {
-                    cloudState = cloudState === 'nokeys' ? 'nokeys' : 'init';
-                    initCloudSync();
+            // Tocca il badge: mostra i dettagli e forza subito una sincronizzazione
+            syncStatusBadge.addEventListener('click', () => {
+                if (cloudState === 'error' && lastErrorDetail) {
+                    showToast('Dettaglio: ' + lastErrorDetail, 7000);
+                } else if (cloudState === 'nokeys') {
+                    showToast('config.js non contiene apiKey/projectId: la sincronizzazione cloud è disattivata.', 7000);
+                } else {
+                    showToast('Sincronizzo ora...');
                 }
+                if (!user) initCloud(); else syncNow();
+            });
+
+            // Sincronizzazione periodica + ai ritorni in primo piano / di rete
+            setInterval(() => {
+                if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+                if (!user) initCloud(); else syncNow();
+            }, POLL_MS);
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState !== 'visible') return;
+                if (!user) initCloud(); else syncNow();
+            });
+            window.addEventListener('online', () => {
+                if (!user) initCloud(); else syncNow();
                 refreshSyncBadge();
             });
             window.addEventListener('offline', refreshSyncBadge);
-
-            let hiddenAt = 0;
-            document.addEventListener('visibilitychange', async () => {
-                if (document.visibilityState === 'hidden') {
-                    hiddenAt = Date.now();
-                    return;
-                }
-                // Dopo un po' in background il socket mobile può essere "morto": lo riavviamo
-                if (db && hiddenAt && Date.now() - hiddenAt > 15000) {
-                    try {
-                        await disableNetwork(db);
-                        await enableNetwork(db);
-                    } catch (e) {
-                        console.warn('Riconnessione fallita:', e);
-                    }
-                }
-                hiddenAt = 0;
-                refreshSyncBadge();
-            });
-
-            // Watchdog: se le modifiche restano in attesa oltre 10 secondi, riavvia la connessione
-            // e, se l'ultimo invio era fallito, lo ritenta.
-            setInterval(async () => {
-                if (!db) return;
-                if (!hasUnsyncedChanges()) {
-                    if (pendingSince) { pendingSince = 0; refreshSyncBadge(); }
-                    return;
-                }
-                if (!navigator.onLine) return;
-                if (!pendingSince) pendingSince = Date.now();
-                if (Date.now() - pendingSince > 10000) {
-                    pendingSince = Date.now();
-                    try {
-                        await disableNetwork(db);
-                        await enableNetwork(db);
-                    } catch (e) {
-                        console.warn('Riavvio connessione fallito:', e);
-                    }
-                    if (cloudState === 'error') pushPending();
-                }
-                refreshSyncBadge();
-            }, 4000);
+            window.addEventListener('pageshow', () => { if (user) syncNow(); });
 
             // --- PARSING / FORMATTAZIONE PREVENTIVI ---
             function parseQuoteRange(quoteStr) {
@@ -1141,7 +1161,7 @@
             updateModeButtonsUI();
             renderCalendar();
             refreshSyncBadge();
-            await initCloudSync();
+            await initCloud();
         })();
     </script>
 </body>
