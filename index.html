@@ -157,22 +157,32 @@
         </section>
 
         <!-- Specchietto Riassuntivo Guadagno Mensile -->
-        <section class="bg-white rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+        <section class="bg-white rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-center">
             <div class="sm:border-r sm:border-gray-100 sm:pr-4">
                 <div class="flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-pink-400"></span>
                     <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Guadagno stimato netto</span>
                 </div>
                 <p id="statNetIncome" class="text-xl sm:text-2xl font-bold text-gray-900 mt-1">0 €</p>
-                <p class="text-[11px] text-gray-400 mt-0.5">Preventivi totali meno acconti di Fede</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">Preventivi meno Fede, studio e stand</p>
             </div>
             <div class="sm:border-r sm:border-gray-100 sm:pr-4">
                 <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Acconti Fede</span>
                 <p id="statFedeDeposit" class="text-xl sm:text-2xl font-bold text-pink-600 mt-1">0 €</p>
                 <p class="text-[11px] text-gray-400 mt-0.5">Somma trattenuta nel mese</p>
             </div>
+            <div class="sm:border-r sm:border-gray-100 sm:pr-4">
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Trattenuta studio</span>
+                <p id="statStudioFee" class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">0 €</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">Percentuale su preventivi del mese</p>
+            </div>
+            <div class="sm:border-r sm:border-gray-100 sm:pr-4">
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Stand convention</span>
+                <p id="statConventionStand" class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">0 €</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">Costi stand nel mese</p>
+            </div>
             <div>
-                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Progetti in agenda</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-gray-500">Giorni lavorati</span>
                 <p id="statAppointmentsCount" class="text-xl sm:text-2xl font-bold text-gray-800 mt-1">0</p>
                 <p class="text-[11px] text-gray-400 mt-0.5">Giorni con appuntamento nel mese</p>
             </div>
@@ -270,6 +280,16 @@
                     <label for="fedeDepositInput" class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Acconto trattenuto da Fede (€)</label>
                     <input id="fedeDepositInput" type="number" min="0" step="10" placeholder="es. 200" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-400" />
                 </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="studioPercentInput" class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Trattenuta studio (%)</label>
+                        <input id="studioPercentInput" type="number" min="0" max="100" step="0.5" placeholder="es. 30" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-400" />
+                    </div>
+                    <div>
+                        <label for="conventionStandInput" class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Stand convention (€)</label>
+                        <input id="conventionStandInput" type="number" min="0" step="10" placeholder="es. 350" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-400" />
+                    </div>
+                </div>
                 <div>
                     <label for="durationDaysSelect" class="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-1.5">Durata del progetto</label>
                     <select id="durationDaysSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-pink-300 focus:border-pink-400">
@@ -333,6 +353,8 @@
             const statUnset = document.getElementById('statUnset');
             const statNetIncome = document.getElementById('statNetIncome');
             const statFedeDeposit = document.getElementById('statFedeDeposit');
+            const statStudioFee = document.getElementById('statStudioFee');
+            const statConventionStand = document.getElementById('statConventionStand');
             const statAppointmentsCount = document.getElementById('statAppointmentsCount');
 
             const appointmentModal = document.getElementById('appointmentModal');
@@ -343,6 +365,8 @@
             const clientNameInput = document.getElementById('clientNameInput');
             const quoteInput = document.getElementById('quoteInput');
             const fedeDepositInput = document.getElementById('fedeDepositInput');
+            const studioPercentInput = document.getElementById('studioPercentInput');
+            const conventionStandInput = document.getElementById('conventionStandInput');
             const durationDaysSelect = document.getElementById('durationDaysSelect');
             const deleteApptBtn = document.getElementById('deleteApptBtn');
 
@@ -802,12 +826,16 @@
                     clientNameInput.value = existing.clientName || '';
                     quoteInput.value = existing.quoteStr || '';
                     fedeDepositInput.value = existing.fedeDeposit || '';
+                    studioPercentInput.value = existing.studioPercent || '';
+                    conventionStandInput.value = existing.conventionStand || '';
                     durationDaysSelect.value = String(existing.durationDays || 1);
                     deleteApptBtn.classList.remove('hidden');
                 } else {
                     clientNameInput.value = '';
                     quoteInput.value = '';
                     fedeDepositInput.value = '';
+                    studioPercentInput.value = '';
+                    conventionStandInput.value = '';
                     durationDaysSelect.value = '1';
                     deleteApptBtn.classList.add('hidden');
                 }
@@ -850,6 +878,8 @@
                     clientName: clientNameInput.value.trim(),
                     quoteStr: quoteInput.value.trim(),
                     fedeDeposit: Math.max(0, parseFloat(fedeDepositInput.value) || 0),
+                    studioPercent: Math.min(100, Math.max(0, parseFloat(studioPercentInput.value) || 0)),
+                    conventionStand: Math.max(0, parseFloat(conventionStandInput.value) || 0),
                     durationDays
                 };
 
@@ -959,6 +989,9 @@
                 let totalMin = 0;
                 let totalMax = 0;
                 let totalFede = 0;
+                let studioFeeMin = 0;
+                let studioFeeMax = 0;
+                let totalStand = 0;
                 let appointmentDaysCount = 0;
 
                 // Costruisci array di 7 colonne per settimana
@@ -977,9 +1010,13 @@
                         if (!seenApptIds.has(appt.id)) {
                             seenApptIds.add(appt.id);
                             const range = parseQuoteRange(appt.quoteStr);
+                            const studioPct = Math.min(100, Math.max(0, Number(appt.studioPercent || 0))) / 100;
                             totalMin += range.min;
                             totalMax += range.max;
                             totalFede += Number(appt.fedeDeposit || 0);
+                            studioFeeMin += range.min * studioPct;
+                            studioFeeMax += range.max * studioPct;
+                            totalStand += Number(appt.conventionStand || 0);
                         }
                     } else if (status === 'available') {
                         countAvailable++;
@@ -1123,10 +1160,12 @@
                 statOff.textContent = countOff;
                 statUnset.textContent = countUnset;
 
-                const netMin = Math.max(0, totalMin - totalFede);
-                const netMax = Math.max(0, totalMax - totalFede);
+                const netMin = Math.max(0, totalMin - totalFede - studioFeeMin - totalStand);
+                const netMax = Math.max(0, totalMax - totalFede - studioFeeMax - totalStand);
                 statNetIncome.textContent = formatRangeEuro(netMin, netMax);
                 statFedeDeposit.textContent = formatEuro(totalFede);
+                statStudioFee.textContent = formatRangeEuro(studioFeeMin, studioFeeMax);
+                statConventionStand.textContent = formatEuro(totalStand);
                 statAppointmentsCount.textContent = appointmentDaysCount;
             }
 
