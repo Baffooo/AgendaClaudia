@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-
+ 
     <script>
         tailwind.config = {
             theme: {
@@ -52,7 +52,7 @@
     </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans antialiased selection:bg-brand-100 selection:text-brand-900">
-
+ 
     <!-- Header Principale -->
     <header class="bg-white border-b border-gray-200 sticky top-0 z-20">
         <div class="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -70,7 +70,7 @@
                     <p class="text-xs sm:text-sm text-gray-500">Pianificazione appuntamenti &amp; preventivi</p>
                 </div>
             </div>
-
+ 
             <!-- Badge Versione + Stato Sync -->
             <div class="flex items-center gap-2 self-start sm:self-center flex-wrap">
                 <button id="syncStatusBadge" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-gray-100 text-gray-500 border border-gray-200/80 cursor-pointer" title="Tocca per i dettagli e per forzare la sincronizzazione">
@@ -78,10 +78,10 @@
                     <span>Connessione...</span>
                 </button>
                 <button id="versionBtn" type="button" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-pink-50 text-pink-700 border border-pink-200 hover:bg-pink-100 transition-colors cursor-pointer" title="Tocca per cercare aggiornamenti e svuotare la cache">
-                    v1.4.6
+                    v1.5.0
                 </button>
             </div>
-
+ 
             <!-- Controlli Navigazione Mese -->
             <div class="flex items-center justify-between sm:justify-end gap-2 bg-gray-100/80 p-1 rounded-xl border border-gray-200/60">
                 <button id="prevMonthBtn" class="p-2 rounded-lg hover:bg-white hover:shadow-sm text-gray-600 transition-all" aria-label="Mese precedente">
@@ -100,10 +100,10 @@
             </div>
         </div>
     </header>
-
+ 
     <!-- Contenuto Principale -->
     <main class="flex-1 max-w-6xl w-full mx-auto px-2.5 sm:px-6 lg:px-8 py-4 sm:py-8 space-y-5 sm:space-y-6">
-
+ 
         <!-- Barra Statistiche & Pennello Selezione Rapida -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 items-stretch">
             <div class="lg:col-span-7 bg-white rounded-2xl p-3.5 sm:p-5 border border-gray-200/80 shadow-sm flex flex-col justify-between gap-3">
@@ -130,7 +130,7 @@
                     </button>
                 </div>
             </div>
-
+ 
             <div class="lg:col-span-5 grid grid-cols-3 gap-2.5 sm:gap-3">
                 <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-gray-200/80 shadow-sm flex flex-col justify-center">
                     <span class="text-[11px] sm:text-xs text-gray-500 font-medium">Disponibili</span>
@@ -155,7 +155,7 @@
                 </div>
             </div>
         </section>
-
+ 
         <!-- Specchietto Riassuntivo Guadagno Mensile -->
         <section class="bg-white rounded-2xl p-4 sm:p-5 border border-pink-200/70 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-center">
             <div class="sm:border-r sm:border-gray-100 sm:pr-4">
@@ -187,7 +187,7 @@
                 <p class="text-[11px] text-gray-400 mt-0.5">Giorni con appuntamento nel mese</p>
             </div>
         </section>
-
+ 
         <!-- Azioni Rapide Mese -->
         <section class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
             <div class="flex flex-wrap items-center gap-2">
@@ -202,7 +202,7 @@
                 Svuota mese
             </button>
         </section>
-
+ 
         <!-- Calendario stile Google Calendar (Lunedì -> Domenica) -->
         <section class="bg-white rounded-2xl sm:rounded-3xl border border-gray-200/90 shadow-sm overflow-hidden">
             <div class="grid grid-cols-7 border-b border-gray-200 bg-gray-50/80">
@@ -231,7 +231,7 @@
             <!-- Settimane renderizzate come righe con overlay di pillole unite (come Google Calendar) -->
             <div id="calendarGrid" class="divide-y divide-gray-200/80 bg-white"></div>
         </section>
-
+ 
         <!-- Legenda e Nota -->
         <footer class="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500 pt-1 pb-6">
             <div class="flex flex-wrap items-center gap-4">
@@ -251,7 +251,7 @@
             <p>Salvato subito in locale e sincronizzato col cloud ogni pochi secondi.</p>
         </footer>
     </main>
-
+ 
     <!-- Modale Inserimento / Modifica Appuntamento -->
     <div id="appointmentModal" class="fixed inset-0 bg-gray-900/40 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
         <div class="bg-white w-full max-w-md rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
@@ -298,7 +298,7 @@
                         <option value="3">3 giorni (terna unita)</option>
                     </select>
                 </div>
-
+ 
                 <div class="flex items-center justify-between pt-3 gap-2">
                     <button id="deleteApptBtn" type="button" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium text-gray-600 hover:bg-gray-100 transition-colors hidden">
                         Elimina
@@ -315,30 +315,30 @@
             </form>
         </div>
     </div>
-
+ 
     <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 max-w-[92vw] text-center bg-gray-900 text-white text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 z-50">
         Messaggio
     </div>
-
+ 
     <!-- Configurazione generata da GitHub Actions (Secrets) -->
     <script src="./config.js"></script>
-
+ 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-
+ 
         (async function() {
-            const APP_VERSION = 'v1.4.6';
-            const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
-            const SECTIONS = ['dayStates', 'appointments'];
+            const APP_VERSION = 'v1.5.0';
+            const LEGACY_STORAGE_KEY = 'claudia_bindi_booking_state_v1';
+            const LOCAL_STORAGE_KEY = 'claudia_bindi_booking_state_v2';
             const POLL_MS = 8000;
             const REQUEST_TIMEOUT_MS = 15000;
-
+ 
             const versionBtn = document.getElementById('versionBtn');
             const syncStatusBadge = document.getElementById('syncStatusBadge');
             if (versionBtn) versionBtn.textContent = APP_VERSION;
-
+ 
             const calendarGrid = document.getElementById('calendarGrid');
             const currentMonthLabel = document.getElementById('currentMonthLabel');
             const prevMonthBtn = document.getElementById('prevMonthBtn');
@@ -347,7 +347,7 @@
             const presetStandardBtn = document.getElementById('presetStandardBtn');
             const resetMonthBtn = document.getElementById('resetMonthBtn');
             const modeButtons = document.querySelectorAll('.mode-btn');
-
+ 
             const statAvailable = document.getElementById('statAvailable');
             const statOff = document.getElementById('statOff');
             const statUnset = document.getElementById('statUnset');
@@ -356,7 +356,7 @@
             const statStudioFee = document.getElementById('statStudioFee');
             const statConventionStand = document.getElementById('statConventionStand');
             const statAppointmentsCount = document.getElementById('statAppointmentsCount');
-
+ 
             const appointmentModal = document.getElementById('appointmentModal');
             const modalDateLabel = document.getElementById('modalDateLabel');
             const closeModalBtn = document.getElementById('closeModalBtn');
@@ -369,34 +369,17 @@
             const conventionStandInput = document.getElementById('conventionStandInput');
             const durationDaysSelect = document.getElementById('durationDaysSelect');
             const deleteApptBtn = document.getElementById('deleteApptBtn');
-
+ 
             const toastEl = document.getElementById('toast');
             let toastTimeout = null;
-
+ 
             // --- UTILITY ---
             function escapeHtml(s) {
                 return String(s ?? '').replace(/[&<>"']/g, c => ({
                     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
                 }[c]));
             }
-
-            const clone = (o) => JSON.parse(JSON.stringify(o));
-            const emptyState = () => ({ dayStates: {}, appointments: {} });
-
-            function stable(v) {
-                if (v === null || typeof v !== 'object') return JSON.stringify(v);
-                if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
-                return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
-            }
-
-            function normalizeState(data) {
-                const d = data || {};
-                return {
-                    dayStates: clone(d.dayStates || {}),
-                    appointments: clone(d.appointments || {})
-                };
-            }
-
+ 
             function setSyncStatus(status, label) {
                 if (!syncStatusBadge) return;
                 const base = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border cursor-pointer ';
@@ -411,7 +394,7 @@
                     syncStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span><span>${escapeHtml(label)}</span>`;
                 }
             }
-
+ 
             function showToast(msg, ms = 2200) {
                 toastEl.textContent = msg;
                 toastEl.classList.remove('opacity-0');
@@ -420,7 +403,7 @@
                     toastEl.classList.add('opacity-0');
                 }, ms);
             }
-
+ 
             if (versionBtn) {
                 versionBtn.addEventListener('click', () => {
                     showToast('Controllo aggiornamenti e ricaricamento...');
@@ -431,147 +414,119 @@
                     }, 350);
                 });
             }
-
+ 
             const appId = typeof __app_id !== 'undefined' ? __app_id : 'claudia-bindi-booking';
             let currentDate = new Date();
             currentDate.setDate(1);
-
+ 
             let activeMode = 'appointment';
-            let dayStates = {};
-            let appointments = {};
             let editingDateKey = null;
-
-            let base = emptyState();
-
+ 
+            // --- MODELLO DATI ---
+            // Un solo record per giorno: { t: ora della modifica, k: 'appt' | 'available' | 'off' | 'none', a: appuntamento }
+            // Anche le cancellazioni sono record ('none'), così si propagano agli altri dispositivi.
+            // A parità di giorno vince sempre la modifica più recente.
+            let days = {};
+            let acked = {};          // giorno -> t già confermato dal cloud
+            let dayStates = {};      // viste derivate da `days`, usate dal calendario
+            let appointments = {};
+ 
             let user = null;
+            let auth = null;
             let cloudConfig = null;
             let cloudState = 'init';
             let lastErrorMsg = '';
             let lastErrorDetail = '';
             let lastSyncAt = 0;
             let cloudStarting = false;
-            let syncRunning = false;
+            let syncRunning = null;
             let syncAgain = false;
-            let failCount = 0;
-            let destructiveSyncConflict = false;
-            let conflictToastShown = false;
-            const SAFETY_BACKUP_PREFIX = 'claudia_bindi_booking_safety_backup_v1_';
-            // Flag di sicurezza: un browser nuovo senza cache non deve MAI scrivere
-            // su Firestore finché non ha completato almeno una lettura remota valida.
-            let initialRemoteLoadDone = false;
-
-            const currentState = () => ({ dayStates, appointments });
-
-            function stateHasData(state) {
-                return SECTIONS.some(section => Object.keys((state && state[section]) || {}).length > 0);
-            }
-
-            function countStateItems(state) {
-                return SECTIONS.reduce((sum, section) => sum + Object.keys((state && state[section]) || {}).length, 0);
-            }
-
-            function findRemoteRegressions(remoteState, referenceState) {
-                const missing = [];
-                for (const section of SECTIONS) {
-                    const remote = (remoteState && remoteState[section]) || {};
-                    const reference = (referenceState && referenceState[section]) || {};
-                    for (const key of Object.keys(reference)) {
-                        if (!(key in remote)) missing.push(`${section}.${key}`);
-                    }
-                }
-                return missing;
-            }
-
-            function preserveLocalSafetyBackup(reason) {
-                try {
-                    if (!stateHasData(currentState())) return;
-                    const key = SAFETY_BACKUP_PREFIX + Date.now();
-                    localStorage.setItem(key, JSON.stringify({
-                        reason,
-                        createdAt: new Date().toISOString(),
-                        state: { dayStates, appointments, base, updatedAt: Date.now() }
-                    }));
-                    console.warn('Backup locale di sicurezza creato:', key);
-                } catch (e) {
-                    console.error('Impossibile creare il backup locale di sicurezza:', e);
+ 
+            function rebuildViews() {
+                dayStates = {};
+                appointments = {};
+                for (const [key, rec] of Object.entries(days)) {
+                    if (rec.k === 'appt' && rec.a) appointments[key] = rec.a;
+                    else if (rec.k === 'available' || rec.k === 'off') dayStates[key] = rec.k;
                 }
             }
-
-            function pauseForDestructiveConflict(missingKeys) {
-                destructiveSyncConflict = true;
-                cloudState = 'error';
-                lastErrorMsg = 'Conflitto: dati cloud mancanti';
-                lastErrorDetail = `Firestore non contiene ${missingKeys.length} elementi presenti nella base locale. Tocca il badge per forzare il caricamento dei tuoi dati completi.`;
-                if (!conflictToastShown) {
-                    conflictToastShown = true;
-                    showToast('Dati cloud incompleti: sync sospeso per proteggere i dati locali.', 5000);
+ 
+            // Unisce record in `days`. Restituisce true se qualcosa è cambiato.
+            function mergeDays(incoming, winTies = false) {
+                let changed = false;
+                for (const [key, rec] of Object.entries(incoming || {})) {
+                    if (!rec || !rec.k || !rec.t) continue;
+                    const cur = days[key];
+                    if (cur && (rec.t < cur.t || (rec.t === cur.t && !winTies))) continue;
+                    if (cur && rec.t === cur.t && JSON.stringify([cur.k, cur.a]) === JSON.stringify([rec.k, rec.a])) continue;
+                    days[key] = rec;
+                    changed = true;
                 }
-                refreshSyncBadge();
+                if (changed) rebuildViews();
+                return changed;
             }
-
-            function diffStates(next, prev) {
-                const ops = [];
-                for (const s of SECTIONS) {
-                    const n = next[s] || {};
-                    const p = prev[s] || {};
-                    for (const k of Object.keys(n)) {
-                        if (!(k in p) || stable(n[k]) !== stable(p[k])) {
-                            ops.push({ section: s, key: k, value: n[k] });
-                        }
-                    }
-                    for (const k of Object.keys(p)) {
-                        if (!(k in n)) ops.push({ section: s, key: k, remove: true });
-                    }
+ 
+            // Modifica fatta dall'utente su questo dispositivo
+            function setDay(key, kind, appt) {
+                const prev = days[key] ? days[key].t : 0;
+                const rec = { t: Math.max(Date.now(), prev + 1), k: kind };
+                if (kind === 'appt') rec.a = { ...appt };
+                days[key] = rec;
+                rebuildViews();
+            }
+ 
+            // Converte i dati del vecchio formato. Con t molto basso riempiono solo i giorni
+            // ancora sconosciuti: qualsiasi modifica o cancellazione nuova ha la precedenza.
+            function fromLegacy(data, t) {
+                const out = {};
+                for (const [key, k] of Object.entries((data && data.dayStates) || {})) {
+                    if (k === 'available' || k === 'off') out[key] = { t, k };
                 }
-                return ops;
-            }
-
-            function applyOps(state, ops) {
-                const out = normalizeState(state);
-                for (const op of ops) {
-                    if (op.remove) {
-                        delete out[op.section][op.key];
-                    } else {
-                        out[op.section][op.key] = clone(op.value);
-                    }
+                for (const [key, a] of Object.entries((data && data.appointments) || {})) {
+                    if (a) out[key] = { t, k: 'appt', a };
                 }
                 return out;
             }
-
-            const hasUnsyncedChanges = () => diffStates(currentState(), base).length > 0;
-
-            function loadLocalState() {
+ 
+            const pendingKeys = () => Object.keys(days).filter(k => (acked[k] || 0) < days[k].t);
+ 
+            function readJson(storageKey) {
                 try {
-                    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-                    if (!raw) return;
-                    const parsed = JSON.parse(raw);
-                    dayStates = parsed.dayStates || {};
-                    appointments = parsed.appointments || {};
-                    base = parsed.base ? normalizeState(parsed.base) : clone(currentState());
+                    return JSON.parse(localStorage.getItem(storageKey) || 'null');
                 } catch (e) {
                     console.warn('Impossibile leggere la cache locale:', e);
+                    return null;
                 }
             }
-
+ 
+            function loadLocalState() {
+                const saved = readJson(LOCAL_STORAGE_KEY);
+                if (saved) {
+                    acked = saved.acked || {};
+                    mergeDays(saved.days);
+                } else {
+                    // Primo avvio della nuova versione: recupera la cache vecchia (che resta intatta)
+                    mergeDays(fromLegacy(readJson(LEGACY_STORAGE_KEY), 1));
+                }
+            }
+ 
             function saveLocalState() {
+                // Prima unisce quanto salvato da altre schede, per non sovrascriverlo
+                const saved = readJson(LOCAL_STORAGE_KEY);
+                if (saved) mergeDays(saved.days);
                 try {
-                    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
-                        dayStates,
-                        appointments,
-                        base,
-                        updatedAt: Date.now()
-                    }));
+                    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ days, acked }));
                 } catch (e) {
                     console.warn('Impossibile salvare in cache locale:', e);
                 }
             }
-
+ 
             function timeLabel(ts) {
                 return new Date(ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
             }
-
+ 
             function refreshSyncBadge() {
-                const pending = hasUnsyncedChanges();
+                const pending = pendingKeys().length > 0;
                 if (cloudState === 'nokeys') {
                     setSyncStatus('offline', 'Chiavi mancanti · solo locale');
                 } else if (!navigator.onLine) {
@@ -586,13 +541,13 @@
                     setSyncStatus('online', 'Sincronizzato' + (lastSyncAt ? ' ' + timeLabel(lastSyncAt) : ''));
                 }
             }
-
+ 
             // --- FIRESTORE REST ---
             function docUrl() {
                 const pid = encodeURIComponent(cloudConfig.projectId);
                 return `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents/artifacts/${encodeURIComponent(appId)}/public/data/agenda/shared_state`;
             }
-
+ 
             function toFsValue(v) {
                 if (v === null || v === undefined) return { nullValue: null };
                 if (typeof v === 'string') return { stringValue: v };
@@ -603,7 +558,7 @@
                 for (const k of Object.keys(v)) fields[k] = toFsValue(v[k]);
                 return { mapValue: { fields } };
             }
-
+ 
             function fromFsValue(v) {
                 if (!v || typeof v !== 'object') return null;
                 if ('stringValue' in v) return v.stringValue;
@@ -620,7 +575,7 @@
                 }
                 return null;
             }
-
+ 
             async function fsRequest(method, body, extraQuery = '') {
                 const token = await user.getIdToken();
                 const ctrl = new AbortController();
@@ -628,6 +583,7 @@
                 try {
                     const res = await fetch(docUrl() + extraQuery, {
                         method,
+                        cache: 'no-store',
                         signal: ctrl.signal,
                         headers: {
                             'Authorization': 'Bearer ' + token,
@@ -635,7 +591,7 @@
                         },
                         body: body ? JSON.stringify(body) : undefined
                     });
-                    if (res.status === 404) return null;
+                    if (res.status === 404 && method === 'GET') return null;
                     const text = await res.text();
                     if (!res.ok) {
                         const err = new Error(`HTTP ${res.status}`);
@@ -648,64 +604,28 @@
                     clearTimeout(timer);
                 }
             }
-
+ 
             async function readRemote() {
                 const doc = await fsRequest('GET', null);
-                if (!doc || !doc.fields) return { exists: false, state: emptyState() };
-                const fields = doc.fields;
+                const fields = (doc && doc.fields) || {};
+                const v2 = fields.v2 ? fromFsValue(fields.v2) : {};
                 return {
-                    exists: true,
-                    state: normalizeState({
+                    days: (v2 && v2.days) || {},
+                    legacy: {
                         dayStates: fields.dayStates ? fromFsValue(fields.dayStates) : {},
                         appointments: fields.appointments ? fromFsValue(fields.appointments) : {}
-                    })
-                };
-            }
-
-            async function writeRemote(state, maskPaths = null) {
-                const fields = {
-                    dayStates: toFsValue(state.dayStates || {}),
-                    appointments: toFsValue(state.appointments || {}),
-                    updatedAt: { integerValue: String(Date.now()) }
-                };
-                // Firestore REST richiede backtick sui segmenti non alfanumerici (es. date con trattini)
-                const encodeFieldPath = (path) => path
-                    .split('.')
-                    .map((seg) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(seg) ? seg : '`' + seg.replace(/`/g, '\\`') + '`')
-                    .join('.');
-                const query = maskPaths && maskPaths.length
-                    ? '?' + maskPaths.map(p => 'updateMask.fieldPaths=' + encodeURIComponent(encodeFieldPath(p))).join('&')
-                    : '';
-                try {
-                    return await fsRequest('PATCH', { fields }, query);
-                } catch (err) {
-                    // Fallback per ambienti dove PATCH su documento non ancora inizializzato restituisce 404
-                    if (err && err.status === 404) {
-                        const baseUrl = docUrl();
-                        const parentUrl = baseUrl.slice(0, baseUrl.lastIndexOf('/'));
-                        const docId = baseUrl.slice(baseUrl.lastIndexOf('/') + 1);
-                        const token = await user.getIdToken();
-                        const createRes = await fetch(`${parentUrl}?documentId=${encodeURIComponent(docId)}`, {
-                            method: 'POST',
-                            headers: {
-                                'Authorization': 'Bearer ' + token,
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({ fields })
-                        });
-                        if (!createRes.ok) {
-                            const text = await createRes.text();
-                            const createErr = new Error(`HTTP ${createRes.status}`);
-                            createErr.status = createRes.status;
-                            createErr.detail = text;
-                            throw createErr;
-                        }
-                        return await createRes.json();
                     }
-                    throw err;
-                }
+                };
             }
-
+ 
+            // Scrive SOLO i giorni indicati (updateMask): gli altri giorni nel cloud non vengono toccati
+            async function writeRemote(records) {
+                const query = '?' + Object.keys(records)
+                    .map(k => 'updateMask.fieldPaths=' + encodeURIComponent('v2.days.`' + k + '`'))
+                    .join('&');
+                await fsRequest('PATCH', { fields: { v2: toFsValue({ days: records }) } }, query);
+            }
+ 
             function classifyError(e) {
                 if (!e) return ['Errore sincronizzazione', 'Dettaglio non disponibile'];
                 if (e.name === 'AbortError') return ['Timeout rete', 'Richiesta scaduta'];
@@ -714,161 +634,65 @@
                 if (e.status) return [`Errore HTTP ${e.status}`, e.detail || e.message || ''];
                 return ['Errore sync', e.message || String(e)];
             }
-
-            async function syncNow(opts = {}) {
-                const force = !!opts.force;
-                if (cloudState === 'nokeys' || !user || !cloudConfig || !navigator.onLine) {
-                    refreshSyncBadge();
-                    return;
+ 
+            async function runSync() {
+                const remote = await readRemote();
+ 
+                let changed = mergeDays(fromLegacy(remote.legacy, 2));
+                changed = mergeDays(remote.days, true) || changed;
+ 
+                for (const [key, rec] of Object.entries(remote.days)) acked[key] = rec.t;
+ 
+                // Da inviare: giorni assenti nel cloud o più recenti di quelli del cloud
+                const toPush = Object.keys(days).filter(k => !remote.days[k] || days[k].t > remote.days[k].t);
+                for (const k of toPush) delete acked[k];
+ 
+                for (let i = 0; i < toPush.length; i += 50) {
+                    const batch = {};
+                    for (const k of toPush.slice(i, i + 50)) batch[k] = days[k];
+                    await writeRemote(batch);
+                    for (const k of Object.keys(batch)) acked[k] = batch[k].t;
                 }
+ 
+                if (changed) renderCalendar();
+                saveLocalState();
+            }
+ 
+            function syncNow() {
+                if (cloudState === 'nokeys' || !navigator.onLine) {
+                    refreshSyncBadge();
+                    return Promise.resolve();
+                }
+                if (!user) return startCloud();
                 if (syncRunning) {
                     syncAgain = true;
-                    return;
+                    return syncRunning;
                 }
-                syncRunning = true;
                 refreshSyncBadge();
-                try {
-                    const localSnapshot = clone(currentState());
-                    const remote = await readRemote();
-
-                    // Se l'utente tocca il badge durante un conflitto:
-                    // - se il cloud ha più elementi del locale, importa dal cloud senza sovrascrivere Firestore
-                    // - se il locale ha più elementi del cloud, carica i dati locali completi su Firestore
-                    if (destructiveSyncConflict && force) {
-                        const localCount = countStateItems(localSnapshot);
-                        const remoteCount = remote.exists ? countStateItems(remote.state) : 0;
-
-                        if (remote.exists && remoteCount > localCount) {
-                            preserveLocalSafetyBackup('manual_force_pull_from_cloud');
-                            destructiveSyncConflict = false;
-                            conflictToastShown = false;
-                            initialRemoteLoadDone = true;
-                            base = clone(remote.state);
-                            dayStates = clone(remote.state.dayStates);
-                            appointments = clone(remote.state.appointments);
-                            lastSyncAt = Date.now();
-                            failCount = 0;
-                            cloudState = 'ready';
-                            lastErrorMsg = '';
-                            lastErrorDetail = '';
-                            renderCalendar();
-                            saveLocalState();
-                            showToast('Dati aggiornati importati da Firestore!', 3000);
-                            return;
-                        }
-
-                        preserveLocalSafetyBackup('manual_force_push_after_conflict');
-                        const mergedFull = {
-                            dayStates: { ...(remote.exists ? remote.state.dayStates : {}), ...localSnapshot.dayStates },
-                            appointments: { ...(remote.exists ? remote.state.appointments : {}), ...localSnapshot.appointments }
-                        };
-                        await writeRemote(mergedFull);
-                        destructiveSyncConflict = false;
-                        conflictToastShown = false;
-                        initialRemoteLoadDone = true;
-                        base = mergedFull;
-                        dayStates = clone(mergedFull.dayStates);
-                        appointments = clone(mergedFull.appointments);
+                syncRunning = (async () => {
+                    try {
+                        do {
+                            syncAgain = false;
+                            await runSync();
+                        } while (syncAgain);
                         lastSyncAt = Date.now();
-                        failCount = 0;
                         cloudState = 'ready';
                         lastErrorMsg = '';
                         lastErrorDetail = '';
-                        renderCalendar();
-                        saveLocalState();
-                        showToast('Dati completi ripristinati su Firestore!', 3000);
-                        return;
+                    } catch (e) {
+                        const [msg, detail] = classifyError(e);
+                        lastErrorMsg = msg;
+                        lastErrorDetail = detail;
+                        cloudState = 'error';
+                        console.warn('Sync REST fallita:', msg, detail);
+                    } finally {
+                        syncRunning = null;
+                        refreshSyncBadge();
                     }
-
-                    // Se il dispositivo locale è vuoto o ha meno dati rispetto al cloud
-                    // ed è in fase di primo caricamento, importa sempre direttamente dal cloud.
-                    if (remote.exists && !initialRemoteLoadDone) {
-                        const localCount = countStateItems(localSnapshot);
-                        const remoteCount = countStateItems(remote.state);
-                        if (remoteCount > localCount) {
-                            initialRemoteLoadDone = true;
-                            base = clone(remote.state);
-                            dayStates = clone(remote.state.dayStates);
-                            appointments = clone(remote.state.appointments);
-                            lastSyncAt = Date.now();
-                            failCount = 0;
-                            cloudState = 'ready';
-                            lastErrorMsg = '';
-                            lastErrorDetail = '';
-                            renderCalendar();
-                            saveLocalState();
-                            return;
-                        }
-                    }
-
-                    // Se il cloud esiste e ha perso chiavi presenti nell'ultima base locale sincronizzata,
-                    // sospendiamo la sincronizzazione automatica per evitare di propagare uno stato incompleto.
-                    if (remote.exists && stateHasData(base)) {
-                        const missingKeys = findRemoteRegressions(remote.state, base);
-                        if (missingKeys.length > 0 && !force) {
-                            preserveLocalSafetyBackup('remote_regression_detected');
-                            pauseForDestructiveConflict(missingKeys);
-                            return;
-                        }
-                    }
-
-                    const ops = diffStates(localSnapshot, base);
-                    let nextBase;
-                    let mask = null;
-
-                    if (!remote.exists) {
-                        // Scrive il documento iniziale SOLO se il dispositivo ha effettivamente dati locali.
-                        if (stateHasData(localSnapshot)) {
-                            nextBase = clone(localSnapshot);
-                            await writeRemote(nextBase);
-                        } else {
-                            nextBase = emptyState();
-                        }
-                    } else if (ops.length === 0) {
-                        nextBase = remote.state;
-                    } else {
-                        nextBase = applyOps(remote.state, ops);
-                        mask = [...new Set(ops.map(o => `${o.section}.${o.key}`))];
-                        await writeRemote(nextBase, mask);
-                    }
-
-                    initialRemoteLoadDone = true;
-                    base = nextBase;
-                    lastSyncAt = Date.now();
-                    failCount = 0;
-                    cloudState = 'ready';
-                    lastErrorMsg = '';
-                    lastErrorDetail = '';
-
-                    const stillPending = diffStates(currentState(), base);
-                    if (stillPending.length === 0) {
-                        dayStates = clone(base.dayStates);
-                        appointments = clone(base.appointments);
-                    } else {
-                        const merged = applyOps(base, stillPending);
-                        dayStates = merged.dayStates;
-                        appointments = merged.appointments;
-                    }
-                    renderCalendar();
-                    saveLocalState();
-                } catch (e) {
-                    failCount++;
-                    const [msg, detail] = classifyError(e);
-                    lastErrorMsg = msg;
-                    lastErrorDetail = detail;
-                    cloudState = 'error';
-                    console.warn('Sync REST fallita:', msg, detail);
-                    if (force) showToast(`${msg}: ${detail}`, 3500);
-                } finally {
-                    syncRunning = false;
-                    refreshSyncBadge();
-                    if (syncAgain) {
-                        syncAgain = false;
-                        syncNow();
-                    }
-                }
+                })();
+                return syncRunning;
             }
-
+ 
             async function startCloud() {
                 if (cloudStarting) return;
                 cloudStarting = true;
@@ -876,17 +700,16 @@
                     const config = (typeof __firebase_config !== 'undefined')
                         ? JSON.parse(__firebase_config)
                         : (window.FIREBASE_CONFIG || null);
-
+ 
                     if (!config || !config.apiKey || !config.projectId) {
                         cloudState = 'nokeys';
                         refreshSyncBadge();
                         return;
                     }
-
+ 
                     cloudConfig = config;
-                    const app = initializeApp(config);
-                    const auth = getAuth(app);
-
+                    if (!auth) auth = getAuth(initializeApp(config));
+ 
                     const withTimeout = (promise, ms, label) => new Promise((resolve, reject) => {
                         const timer = setTimeout(() => reject(new Error(`${label} scaduto (${ms / 1000}s)`)), ms);
                         promise.then(
@@ -894,7 +717,7 @@
                             (err) => { clearTimeout(timer); reject(err); }
                         );
                     });
-
+ 
                     if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
                         const cred = await withTimeout(signInWithCustomToken(auth, __initial_auth_token), 10000, 'Login token');
                         user = cred.user;
@@ -902,9 +725,7 @@
                         const cred = await withTimeout(signInAnonymously(auth), 10000, 'Login anonimo');
                         user = cred.user;
                     }
-
-                    cloudState = 'ready';
-                    refreshSyncBadge();
+ 
                     await syncNow();
                 } catch (e) {
                     const [msg, detail] = classifyError(e);
@@ -917,45 +738,45 @@
                     cloudStarting = false;
                 }
             }
-
+ 
             function scheduleSync() {
                 saveLocalState();
                 refreshSyncBadge();
                 syncNow();
             }
-
+ 
             if (syncStatusBadge) {
-                syncStatusBadge.addEventListener('click', () => {
+                syncStatusBadge.addEventListener('click', async () => {
                     if (cloudState === 'nokeys') {
                         showToast('Configura i Secrets Firebase su GitHub per il cloud', 3200);
                         return;
                     }
-                    if (destructiveSyncConflict) {
-                        showToast('Riallineamento con Firestore in corso...', 2000);
-                        syncNow({ force: true });
-                        return;
-                    }
-                    if (cloudState === 'error' && lastErrorDetail) {
-                        showToast(`${lastErrorMsg}: ${lastErrorDetail}`, 4000);
-                    } else {
-                        showToast('Sincronizzazione in corso...', 1500);
-                    }
-                    syncNow({ force: true });
+                    showToast('Sincronizzazione in corso...', 1500);
+                    await syncNow();
+                    if (cloudState === 'error') showToast(`${lastErrorMsg}: ${lastErrorDetail}`, 4000);
+                    else if (navigator.onLine) showToast('Sincronizzato!', 1500);
                 });
             }
-
+ 
             setInterval(() => {
-                if (document.hidden || !navigator.onLine) return;
-                if (failCount >= 3 && !hasUnsyncedChanges()) return;
-                syncNow();
+                if (!document.hidden) syncNow();
             }, POLL_MS);
-
-            window.addEventListener('online', () => { failCount = 0; refreshSyncBadge(); syncNow(); });
+ 
+            window.addEventListener('online', () => { refreshSyncBadge(); syncNow(); });
             window.addEventListener('offline', refreshSyncBadge);
+            window.addEventListener('focus', () => syncNow());
+            window.addEventListener('pageshow', () => syncNow());
             document.addEventListener('visibilitychange', () => {
-                if (!document.hidden) { failCount = 0; syncNow(); }
+                if (!document.hidden) syncNow();
             });
-
+            // Altre schede dello stesso browser: aggiornamento immediato
+            window.addEventListener('storage', (e) => {
+                if (e.key !== LOCAL_STORAGE_KEY || !e.newValue) return;
+                const saved = readJson(LOCAL_STORAGE_KEY);
+                if (saved && mergeDays(saved.days)) renderCalendar();
+                refreshSyncBadge();
+            });
+ 
             // --- CALCOLI PREVENTIVI (TOTALE SENZA DIVISIONE PER GIORNO) ---
             function parseQuoteRange(quoteStr) {
                 if (!quoteStr) return { min: 0, max: 0 };
@@ -965,23 +786,23 @@
                 if (parts.length === 1) return { min: parts[0], max: parts[0] };
                 return { min: Math.min(parts[0], parts[1]), max: Math.max(parts[0], parts[1]) };
             }
-
+ 
             function formatEuro(val) {
                 return new Intl.NumberFormat('it-IT', { maximumFractionDigits: 0 }).format(val) + ' €';
             }
-
+ 
             function formatRangeEuro(min, max) {
                 if (min === max) return formatEuro(min);
                 return `${formatEuro(min).replace(' €', '')} – ${formatEuro(max)}`;
             }
-
+ 
             // --- MODALE APPUNTAMENTI ---
             function openAppointmentModal(dateKey) {
                 editingDateKey = dateKey;
                 const [y, m, d] = dateKey.split('-').map(Number);
                 const dt = new Date(y, m - 1, d);
                 modalDateLabel.textContent = new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(dt);
-
+ 
                 const existing = appointments[dateKey];
                 if (existing) {
                     clientNameInput.value = existing.clientName || '';
@@ -1000,39 +821,39 @@
                     durationDaysSelect.value = '1';
                     deleteApptBtn.classList.add('hidden');
                 }
-
+ 
                 appointmentModal.classList.remove('hidden');
                 appointmentModal.classList.add('flex');
                 setTimeout(() => clientNameInput.focus(), 50);
             }
-
+ 
             function closeAppointmentModal() {
                 appointmentModal.classList.add('hidden');
                 appointmentModal.classList.remove('flex');
                 editingDateKey = null;
             }
-
+ 
             closeModalBtn.addEventListener('click', closeAppointmentModal);
             cancelModalBtn.addEventListener('click', closeAppointmentModal);
             appointmentModal.addEventListener('click', (e) => {
                 if (e.target === appointmentModal) closeAppointmentModal();
             });
-
+ 
             appointmentForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 if (!editingDateKey) return;
-
+ 
                 const existing = appointments[editingDateKey];
                 const durationDays = Math.min(3, Math.max(1, parseInt(durationDaysSelect.value, 10) || 1));
-
+ 
                 if (existing && existing.id) {
                     Object.keys(appointments).forEach(k => {
                         if (appointments[k].id === existing.id) {
-                            delete appointments[k];
+                            setDay(k, 'none');
                         }
                     });
                 }
-
+ 
                 const id = existing && existing.id ? existing.id : 'appt_' + Date.now();
                 const apptData = {
                     id,
@@ -1043,50 +864,49 @@
                     conventionStand: Math.max(0, parseFloat(conventionStandInput.value) || 0),
                     durationDays
                 };
-
+ 
                 const [y, m, d] = editingDateKey.split('-').map(Number);
                 for (let offset = 0; offset < durationDays; offset++) {
                     const targetDt = new Date(y, m - 1, d + offset);
                     const targetKey = formatDateKey(targetDt.getFullYear(), targetDt.getMonth(), targetDt.getDate());
-                    appointments[targetKey] = { ...apptData };
-                    delete dayStates[targetKey];
+                    setDay(targetKey, 'appt', apptData);
                 }
-
+ 
                 scheduleSync();
                 renderCalendar();
                 closeAppointmentModal();
                 showToast(durationDays > 1 ? `Appuntamento salvato su ${durationDays} giorni!` : 'Appuntamento salvato!');
             });
-
+ 
             deleteApptBtn.addEventListener('click', () => {
                 if (!editingDateKey) return;
                 const target = appointments[editingDateKey];
                 if (target && target.id) {
                     Object.keys(appointments).forEach(k => {
                         if (appointments[k].id === target.id) {
-                            delete appointments[k];
+                            setDay(k, 'none');
                         }
                     });
                 } else {
-                    delete appointments[editingDateKey];
+                    setDay(editingDateKey, 'none');
                 }
                 scheduleSync();
                 renderCalendar();
                 closeAppointmentModal();
                 showToast('Appuntamento eliminato');
             });
-
+ 
             function formatDateKey(year, monthIndex, day) {
                 const m = String(monthIndex + 1).padStart(2, '0');
                 const d = String(day).padStart(2, '0');
                 return `${year}-${m}-${d}`;
             }
-
+ 
             function isToday(year, monthIndex, day) {
                 const now = new Date();
                 return now.getFullYear() === year && now.getMonth() === monthIndex && now.getDate() === day;
             }
-
+ 
             function updateModeButtonsUI() {
                 modeButtons.forEach(btn => {
                     const mode = btn.getAttribute('data-mode');
@@ -1099,53 +919,47 @@
                     }
                 });
             }
-
+ 
             modeButtons.forEach(btn => {
                 btn.addEventListener('click', () => {
                     activeMode = btn.getAttribute('data-mode');
                     updateModeButtonsUI();
                 });
             });
-
+ 
             function handleDayClick(dateKey) {
                 if (activeMode === 'appointment') {
                     openAppointmentModal(dateKey);
                     return;
                 }
                 if (activeMode === 'clear') {
-                    delete dayStates[dateKey];
-                    delete appointments[dateKey];
+                    setDay(dateKey, 'none');
                 } else {
-                    delete appointments[dateKey];
-                    if (dayStates[dateKey] === activeMode) {
-                        delete dayStates[dateKey];
-                    } else {
-                        dayStates[dateKey] = activeMode;
-                    }
+                    setDay(dateKey, dayStates[dateKey] === activeMode ? 'none' : activeMode);
                 }
                 scheduleSync();
                 renderCalendar();
             }
-
+ 
             // --- RENDER CALENDARIO IN STILE GOOGLE CALENDAR (PILLOLE UNITE PER SETTIMANA) ---
             function renderCalendar() {
                 const year = currentDate.getFullYear();
                 const month = currentDate.getMonth();
-
+ 
                 const monthFormatter = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' });
                 currentMonthLabel.textContent = monthFormatter.format(currentDate);
-
+ 
                 const firstDayOfMonth = new Date(year, month, 1);
                 const jsDay = firstDayOfMonth.getDay();
                 const startOffset = jsDay === 0 ? 6 : jsDay - 1;
                 const daysInMonth = new Date(year, month + 1, 0).getDate();
-
+ 
                 calendarGrid.innerHTML = '';
-
+ 
                 let countAvailable = 0;
                 let countOff = 0;
                 let countUnset = 0;
-
+ 
                 const seenApptIds = new Set();
                 let totalMin = 0;
                 let totalMax = 0;
@@ -1154,13 +968,13 @@
                 let studioFeeMax = 0;
                 let totalStand = 0;
                 let appointmentDaysCount = 0;
-
+ 
                 // Costruisci array di 7 colonne per settimana
                 const slots = [];
                 for (let i = 0; i < startOffset; i++) slots.push(null);
                 for (let d = 1; d <= daysInMonth; d++) slots.push(d);
                 while (slots.length % 7 !== 0) slots.push(null);
-
+ 
                 // Statistiche mensili
                 for (let d = 1; d <= daysInMonth; d++) {
                     const dateKey = formatDateKey(year, month, d);
@@ -1187,16 +1001,16 @@
                         countUnset++;
                     }
                 }
-
+ 
                 for (let w = 0; w < slots.length; w += 7) {
                     const weekDays = slots.slice(w, w + 7);
                     const weekRow = document.createElement('div');
                     weekRow.className = 'relative min-h-[124px] sm:min-h-[146px] flex flex-col';
-
+ 
                     // Sfondo 7 colonne cliccabili
                     const bgGrid = document.createElement('div');
                     bgGrid.className = 'grid grid-cols-7 divide-x divide-gray-100 flex-1 min-h-[124px] sm:min-h-[146px]';
-
+ 
                     weekDays.forEach((day) => {
                         const cell = document.createElement('button');
                         cell.type = 'button';
@@ -1206,36 +1020,36 @@
                             bgGrid.appendChild(cell);
                             return;
                         }
-
+ 
                         const dateKey = formatDateKey(year, month, day);
                         const status = dayStates[dateKey] || null;
                         const appt = appointments[dateKey] || null;
                         const todayFlag = isToday(year, month, day);
-
+ 
                         let bgClass = 'bg-white hover:bg-gray-50/80';
                         if (!appt && status === 'off') bgClass = 'bg-gray-100/90 hover:bg-gray-200/70';
                         else if (!appt && status === 'available') bgClass = 'bg-emerald-50/45 hover:bg-emerald-50/80';
-
+ 
                         cell.className = `day-cell ${bgClass} p-1.5 sm:p-2 flex flex-col items-center sm:items-start justify-start cursor-pointer focus:outline-none`;
                         cell.dataset.date = dateKey;
-
+ 
                         const num = document.createElement('span');
                         num.textContent = day;
                         num.className = todayFlag
                             ? 'inline-flex items-center justify-center w-6 h-6 rounded-full bg-brand-900 text-pink-200 text-xs font-bold'
                             : 'inline-flex items-center justify-center w-6 h-6 text-xs font-semibold text-gray-800';
                         cell.appendChild(num);
-
+ 
                         cell.addEventListener('click', () => handleDayClick(dateKey));
                         bgGrid.appendChild(cell);
                     });
-
+ 
                     weekRow.appendChild(bgGrid);
-
+ 
                     // Overlay pillole unite per giorni consecutivi con contenuto comune nella settimana
                     const overlay = document.createElement('div');
                     overlay.className = 'px-0.5 sm:px-1 pb-2 space-y-1 -mt-[84px] sm:-mt-[100px] relative z-10 pointer-events-none';
-
+ 
                     // Raggruppa span consecutivi per:
                     // 1) stesso appuntamento (id)
                     // 2) stesso stato ('available' | 'off') se non c'è appuntamento
@@ -1247,7 +1061,7 @@
                         const dateKey = formatDateKey(year, month, day);
                         const appt = appointments[dateKey] || null;
                         const status = dayStates[dateKey] || null;
-
+ 
                         if (appt) {
                             let span = 1;
                             while (col + span < 7 && weekDays[col + span]) {
@@ -1273,17 +1087,17 @@
                             col++;
                         }
                     }
-
+ 
                     // Renderizza le pillole in una griglia a 7 colonne
                     const segGrid = document.createElement('div');
                     segGrid.className = 'grid grid-cols-7 gap-x-0.5 sm:gap-x-1 items-center';
-
+ 
                     segments.forEach((seg) => {
                         const pill = document.createElement('button');
                         pill.type = 'button';
                         pill.style.gridColumn = `${seg.start + 1} / span ${seg.span}`;
                         pill.className = 'event-pill pointer-events-auto w-full text-left px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-lg text-[10px] sm:text-xs font-medium leading-tight break-words whitespace-normal shadow-xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-pink-300';
-
+ 
                         if (seg.type === 'appt') {
                             const quoteTxt = seg.appt.quoteStr ? ` · ${seg.appt.quoteStr}€` : '';
                             pill.className += ' bg-pink-500 hover:bg-pink-600 text-white min-h-[44px] sm:min-h-[52px] flex flex-col justify-center';
@@ -1308,19 +1122,19 @@
                                 handleDayClick(seg.dateKey);
                             });
                         }
-
+ 
                         segGrid.appendChild(pill);
                     });
-
+ 
                     overlay.appendChild(segGrid);
                     weekRow.appendChild(overlay);
                     calendarGrid.appendChild(weekRow);
                 }
-
+ 
                 statAvailable.textContent = countAvailable;
                 statOff.textContent = countOff;
                 statUnset.textContent = countUnset;
-
+ 
                 const netMin = Math.max(0, totalMin - totalFede - studioFeeMin - totalStand);
                 const netMax = Math.max(0, totalMax - totalFede - studioFeeMax - totalStand);
                 statNetIncome.textContent = formatRangeEuro(netMin, netMax);
@@ -1329,58 +1143,56 @@
                 statConventionStand.textContent = formatEuro(totalStand);
                 statAppointmentsCount.textContent = appointmentDaysCount;
             }
-
+ 
             prevMonthBtn.addEventListener('click', () => {
                 currentDate.setMonth(currentDate.getMonth() - 1);
                 renderCalendar();
             });
-
+ 
             nextMonthBtn.addEventListener('click', () => {
                 currentDate.setMonth(currentDate.getMonth() + 1);
                 renderCalendar();
             });
-
+ 
             todayBtn.addEventListener('click', () => {
                 currentDate = new Date();
                 currentDate.setDate(1);
                 renderCalendar();
             });
-
+ 
             presetStandardBtn.addEventListener('click', () => {
                 const year = currentDate.getFullYear();
                 const month = currentDate.getMonth();
                 const daysInMonth = new Date(year, month + 1, 0).getDate();
-
+ 
                 for (let d = 1; d <= daysInMonth; d++) {
                     const dt = new Date(year, month, d);
                     const dow = dt.getDay();
                     const key = formatDateKey(year, month, d);
-                    if (dow === 2 || dow === 3 || dow === 5 || dow === 6) {
-                        dayStates[key] = 'available';
-                    } else {
-                        dayStates[key] = 'off';
-                    }
+                    if (appointments[key]) continue; // non tocca gli appuntamenti
+                    setDay(key, (dow === 2 || dow === 3 || dow === 5 || dow === 6) ? 'available' : 'off');
                 }
                 scheduleSync();
                 renderCalendar();
                 showToast('Schema coppie (Mar-Mer / Ven-Sab) applicato al mese!');
             });
-
+ 
             resetMonthBtn.addEventListener('click', () => {
                 const year = currentDate.getFullYear();
                 const month = currentDate.getMonth();
                 const daysInMonth = new Date(year, month + 1, 0).getDate();
-
+ 
+                if (!window.confirm('Svuotare tutto il mese su TUTTI i dispositivi, appuntamenti compresi?')) return;
+ 
                 for (let d = 1; d <= daysInMonth; d++) {
                     const key = formatDateKey(year, month, d);
-                    delete dayStates[key];
-                    delete appointments[key];
+                    if (appointments[key] || dayStates[key]) setDay(key, 'none');
                 }
                 scheduleSync();
                 renderCalendar();
                 showToast('Mese svuotato');
             });
-
+ 
             loadLocalState();
             updateModeButtonsUI();
             renderCalendar();
